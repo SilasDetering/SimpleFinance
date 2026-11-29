@@ -1,0 +1,89 @@
+# Nach jedem Push auf main:
+#  1. EAS Update auf den Kanal "preview" veröffentlichen (JS-Änderungen landen drahtlos auf dem iPhone).
+#  2. Prüfen, ob es für den aktuellen nativen Fingerprint (runtimeVersion) schon einen iOS-Build gibt.
+#     Nur wenn nicht (z. B. neue native Bibliothek, Icon, app.json-Plugins), wird ein neuer
+#     Build mit dem Profil "preview" gestartet. So werden keine Build-Kontingente verschwendet.
+#
+# Voraussetzung: Repo-Secret EXPO_TOKEN (siehe docs/iphone-installation.md).
+name: EAS Update & Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: "Neuen iOS-Build erzwingen, auch wenn der Fingerprint gleich ist"
+        type: boolean
+        default: false
+
+concurrency:
+  group: eas-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: EAS CLI einrichten
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Fingerprint berechnen
+        id: fp
+        run: |
+          RV=$(npx expo-updates runtimeversion:resolve --platform ios 2>/dev/null | jq -r .runtimeVersion)
+          if [ -z "$RV" ] || [ "$RV" = "null" ]; then
+            echo "Fingerprint konnte nicht berechnet werden" >&2
+            exit 1
+          fi
+          echo "runtime=$RV" >> "$GITHUB_OUTPUT"
+          echo "Fingerprint (runtimeVersion): $RV"
+
+      - name: Gibt es schon einen passenden Build?
+        id: check
+        run: |
+          # Fertige, laufende oder wartende Builds zählen; fehlgeschlagene/abgebrochene nicht.
+          COUNT=$(eas build:list --platform ios --build-profile preview \
+            --runtime-version "${{ steps.fp.outputs.runtime }}" --limit 20 --json --non-interactive \
+            | jq '[.[] | select((.status | ascii_downcase) as $s | $s != "errored" and $s != "canceled")] | length')
+          echo "Passende Builds: $COUNT"
+          if [ "$COUNT" = "0" ] || [ "${{ inputs.force_build }}" = "true" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: EAS Update veröffentlichen
+        run: |
+          MSG=$(git log -1 --pretty=%s)
+          eas update --channel preview --platform ios --message "$MSG" --non-interactive
+
+      - name: Neuen iOS-Build starten
+        if: steps.check.outputs.needed == 'true'
+        run: eas build --platform ios --profile preview --non-interactive --no-wait
+
+      - name: Zusammenfassung
+        run: |
+          {
+            echo "### EAS"
+            echo "- Fingerprint: \`${{ steps.fp.outputs.runtime }}\`"
+            echo "- Update auf Kanal \`preview\` veröffentlicht"
+            if [ "${{ steps.check.outputs.needed }}" = "true" ]; then
+              echo "- **Neuer iOS-Build gestartet.** Link zum Installieren kommt per Mail bzw. auf expo.dev."
+            else
+              echo "- Kein neuer Build nötig (Build für diesen Fingerprint existiert schon)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

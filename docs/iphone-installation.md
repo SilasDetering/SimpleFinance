@@ -65,6 +65,32 @@ npx eas-cli@latest update --channel preview --message "Kurze Beschreibung"
 Die App lädt das Update beim nächsten Start im Hintergrund und verwendet es ab dem **übernächsten**
 Start. Also: App ganz schließen (wegwischen), öffnen, nochmal schließen und öffnen.
 
+## Automatisch per GitHub Action (empfohlen)
+
+Die Datei `.github/workflows/eas.yml` erledigt die Befehle oben bei jedem Push auf `main` selbst:
+
+- Sie veröffentlicht immer ein **EAS Update** auf den Kanal `preview`.
+- Sie berechnet den nativen Fingerprint und startet **nur dann einen neuen iOS-Build**, wenn es für
+  diesen Fingerprint noch keinen Build gibt. Reine JS-Änderungen verbrauchen also kein Build-Kontingent.
+- Unter *Actions → EAS Update & Build → Run workflow* kannst du sie auch von Hand starten und mit
+  „Neuen iOS-Build erzwingen“ einen Build anstoßen.
+
+Einmalig nötig: ein Expo-Token als Repo-Secret.
+
+1. Auf [expo.dev](https://expo.dev) einloggen → oben rechts Avatar → **Account settings** →
+   **Access tokens** → **Create token**. Name z. B. `github-actions`, Token kopieren (wird nur einmal
+   angezeigt).
+2. Auf GitHub im Repo **Settings → Secrets and variables → Actions → New repository secret**.
+   Name: `EXPO_TOKEN`, Wert: das kopierte Token. Speichern.
+
+Voraussetzung für Builds aus der Action: Zertifikat und Ad-hoc-Profil liegen schon bei EAS. Das ist nach
+dem ersten Build von Hand (Schritt 6) der Fall. Wenn du ein **neues Gerät** registrierst
+(`device:create`), muss das Profil neu erstellt werden. Dafür einmal Schritt 6 von Hand ausführen,
+weil das Apple-Login abfragt.
+
+Fehlgeschlagene Läufe siehst du im Repo unter *Actions*. Neue Builds erscheinen auf expo.dev unter
+*Builds*, dort gibt es auch den Installations-Link.
+
 ## Wann ist ein neuer Build nötig?
 
 Nur wenn sich **nativer** Code ändert: neue Bibliothek mit nativem Teil (`npx expo install …`),
