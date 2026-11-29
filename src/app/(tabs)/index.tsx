@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { incomeExpense } from '@/domain/cash';
 import { formatDate, formatMonth, monthKey, todayIso } from '@/domain/dates';
@@ -205,7 +205,12 @@ export default function HistoryScreen() {
       </View>
 
       {transactions.length > 0 ? (
-        <View style={styles.filterBar}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+          contentContainerStyle={styles.filterBar}
+        >
           <Pressable
             onPress={() => setFilterOpen(true)}
             style={[
@@ -245,7 +250,7 @@ export default function HistoryScreen() {
               </Text>
             </Pressable>
           ) : null}
-        </View>
+        </ScrollView>
       ) : null}
       {filtering ? (
         <View style={[styles.filterInfo, { backgroundColor: t.surface }]}>
@@ -386,7 +391,9 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.xs },
   addBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  filterBar: { flexDirection: 'row', gap: space.sm, marginTop: space.lg },
+  // Bricht bis zum Bildschirmrand aus, damit Chips beim Scrollen nicht am Listen-Innenabstand abgeschnitten wirken.
+  filterScroll: { marginTop: space.lg, marginHorizontal: -space.lg },
+  filterBar: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg },
   filterInfo: {
     flexDirection: 'row',
     alignItems: 'center',
