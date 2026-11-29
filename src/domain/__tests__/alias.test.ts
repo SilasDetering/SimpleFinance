@@ -1,4 +1,4 @@
-import { findAlias, stableText, type AliasTemplate } from '../alias';
+import { findAlias, isDistinctivePurpose, stableText, type AliasTemplate } from '../alias';
 
 const paypal = 'PayPal Europe S.a.r.l. et Cie S.C.A';
 const tpl = (over: Partial<AliasTemplate> = {}): AliasTemplate => ({
@@ -25,10 +25,23 @@ describe('findAlias', () => {
     expect(findAlias(next, [tpl()])).toBe('AldiTalk Flat');
   });
 
-  it('toleriert bis zu 10 % Betragsabweichung', () => {
+  it('ignoriert den Betrag', () => {
     expect(findAlias({ ...next, amountCents: -870 }, [tpl()])).toBe('AldiTalk Flat');
-    expect(findAlias({ ...next, amountCents: -1000 }, [tpl()])).toBeNull();
-    expect(findAlias({ ...next, amountCents: 799 }, [tpl()])).toBeNull();
+    expect(findAlias({ ...next, amountCents: -4999 }, [tpl()])).toBe('AldiTalk Flat');
+    expect(findAlias({ ...next, amountCents: 799 }, [tpl()])).toBe('AldiTalk Flat');
+  });
+
+  it('greift nicht bei allgemeinem Zweck ohne Händlernamen', () => {
+    const generic = { ...next, purpose: '1049876543210 PP.5555.PP . Ihr Einkauf bei' };
+    expect(findAlias(generic, [tpl({ purpose: '1041111111111 PP.4444.PP . Ihr Einkauf bei' })])).toBeNull();
+    expect(isDistinctivePurpose('PayPal Zahlung 12345')).toBe(false);
+    expect(isDistinctivePurpose('PP.5555.PP . ALDI TALK, Ihr Einkauf bei ALDI TALK')).toBe(true);
+    expect(isDistinctivePurpose('1054410816932/. Ihr Einka uf bei')).toBe(false);
+  });
+
+  it('erkennt AldiTalk über PayPal trotz wechselnder Nummer und Zeilenumbruch', () => {
+    const t = tpl({ purpose: '1054410816932/. AldiTalk, Ihr Einka uf bei AldiTalk', alias: 'AldiTalk - Internet' });
+    expect(findAlias({ ...next, purpose: '1061234567890/. AldiTalk, Ihr Einkauf bei Ald iTalk' }, [t])).toBe('AldiTalk - Internet');
   });
 
   it('greift nicht bei anderem Zweck oder Empfänger', () => {

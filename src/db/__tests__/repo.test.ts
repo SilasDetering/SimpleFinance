@@ -411,14 +411,33 @@ describe('Repository', () => {
     await importParsedCsv(db, ACCOUNT_GIRO, 'a.csv', sample('ing-beispiel-aug-okt.csv'));
     const oct = (await getTransactions(db)).find((t) => t.counterparty === 'Spotify AB' && t.bookingDate === '2026-10-02')!;
     await learnRuleFromCorrection(db, 'Musik-Abo', 'leisure');
-    await setTransactionAlias(db, oct.id, 'Musik-Abo');
+    // gilt sofort auch für die älteren Spotify-Buchungen (Aug, Sep)
+    expect(await setTransactionAlias(db, oct.id, 'Musik-Abo')).toBe(2);
 
     const summary = await importParsedCsv(db, ACCOUNT_GIRO, 'b.csv', sample('ing-beispiel-okt-nov-ueberlappend.csv'));
     expect(summary.aliasedCount).toBe(1);
     const nov = (await getTransactions(db)).find((t) => t.counterparty === 'Spotify AB' && t.bookingDate === '2026-11-02')!;
     expect(nov.alias).toBe('Musik-Abo');
     expect(nov.categoryId).toBe('leisure');
-    // andere neue Buchungen bleiben ohne Namen
-    expect((await getTransactions(db)).filter((t) => t.alias).map((t) => t.bookingDate).sort()).toEqual(['2026-10-02', '2026-11-02']);
+    // andere Buchungen bleiben ohne Namen
+    const named = (await getTransactions(db)).filter((t) => t.alias);
+    expect(named.every((t) => t.counterparty === 'Spotify AB')).toBe(true);
+    expect(named.map((t) => t.bookingDate).sort()).toEqual(['2026-08-02', '2026-09-02', '2026-10-02', '2026-11-02']);
+    expect(named.every((t) => t.categoryId === 'leisure')).toBe(true);
+  });
+
+  it('eigener Name überschreibt keinen anderen eigenen Namen und lässt sich wieder entfernen', async () => {
+    await importParsedCsv(db, ACCOUNT_GIRO, 'a.csv', sample('ing-beispiel-aug-okt.csv'));
+    const spotify = (await getTransactions(db)).filter((t) => t.counterparty === 'Spotify AB');
+    const [aug, sep, oct] = [...spotify].sort((a, b) => a.bookingDate.localeCompare(b.bookingDate));
+    // anders benannte Buchung (z. B. aus einem älteren Import) direkt setzen
+    await db.runAsync("UPDATE transactions SET alias = 'Eigen' WHERE id = ?", aug.id);
+    expect(await setTransactionAlias(db, oct.id, 'Musik-Abo')).toBe(1);
+    const byId = async (id: string) => (await getTransactions(db)).find((t) => t.id === id)!;
+    expect((await byId(aug.id)).alias).toBe('Eigen');
+    expect((await byId(sep.id)).alias).toBe('Musik-Abo');
+    await setTransactionAlias(db, oct.id, '');
+    expect((await byId(sep.id)).alias).toBeNull();
+    expect((await byId(aug.id)).alias).toBe('Eigen');
   });
 });
