@@ -15,7 +15,7 @@ import {
   type RuleField,
   type Transaction,
 } from '@/domain/types';
-import { findAlias } from '@/domain/alias';
+import { aliasKey, amountsMatch, findAlias } from '@/domain/alias';
 import { newId } from './id';
 import { seedDefaultCategories } from './schema';
 
@@ -253,19 +253,51 @@ export async function setTransactionCategory(db: SQLiteDatabase, id: string, cat
 
 /**
  * Setzt den eigenen Namen (Alias) einer Buchung. Leerer Text entfernt ihn.
+ * Der Name gilt auch für alle anderen Buchungen desselben Kontos mit gleichem Empfänger,
+ * Verwendungszweck (siehe `aliasKey`) und ähnlichem Betrag (± 10 %), sofern sie noch keinen oder denselben alten Namen haben.
+ * Einen anders lautenden eigenen Namen überschreibt er nie.
  * Ist die Kategorie nicht manuell gesetzt, werden die Regeln danach neu angewendet,
  * damit eine Regel auf den Alias (z. B. „AldiTalk Flat") sofort greift.
+ * Gibt zurück, wie viele andere Buchungen den Namen mit übernommen haben.
  */
-export async function setTransactionAlias(db: SQLiteDatabase, id: string, alias: string): Promise<void> {
+export async function setTransactionAlias(db: SQLiteDatabase, id: string, alias: string): Promise<number> {
   const value = alias.trim() || null;
-  await db.runAsync('UPDATE transactions SET alias = ? WHERE id = ?', value, id);
-  const row = await db.getFirstAsync<TxRow>("SELECT * FROM transactions WHERE id = ? AND category_manual = 0 AND source = 'csv'", id);
-  if (!row) return;
-  const next = categorize(
-    { counterparty: row.counterparty, alias: row.alias, purpose: row.purpose, bookingText: row.booking_text },
-    await getRules(db),
-  );
-  if (next !== row.category_id) await db.runAsync('UPDATE transactions SET category_id = ? WHERE id = ?', next, id);
+  const self = await db.getFirstAsync<TxRow>('SELECT * FROM transactions WHERE id = ?', id);
+  if (!self) return 0;
+  const key = self.source === 'csv' ? aliasKey({ counterparty: self.counterparty, purpose: self.purpose }) : null;
+  const ids = [id];
+  if (key) {
+    const oldAlias = self.alias ?? null;
+    const others = await db.getAllAsync<TxRow>(
+      "SELECT * FROM transactions WHERE account_id = ? AND source = 'csv' AND id != ?",
+      self.account_id,
+      id,
+    );
+    for (const r of others) {
+      if ((r.alias ?? null) !== null && r.alias !== oldAlias) continue;
+      if (aliasKey({ counterparty: r.counterparty, purpose: r.purpose }) !== key) continue;
+      if (!amountsMatch(r.amount_cents, self.amount_cents)) continue;
+      ids.push(r.id);
+    }
+  }
+  const rules = sortRules(await getRules(db));
+  await inTransaction(db, async () => {
+    for (const txId of ids) {
+      await db.runAsync('UPDATE transactions SET alias = ? WHERE id = ?', value, txId);
+      const row = await db.getFirstAsync<TxRow>(
+        "SELECT * FROM transactions WHERE id = ? AND category_manual = 0 AND source = 'csv'",
+        txId,
+      );
+      if (!row) continue;
+      const next = categorize(
+        { counterparty: row.counterparty, alias: row.alias, purpose: row.purpose, bookingText: row.booking_text },
+        rules,
+        { presorted: true },
+      );
+      if (next !== row.category_id) await db.runAsync('UPDATE transactions SET category_id = ? WHERE id = ?', next, txId);
+    }
+  });
+  return ids.length - 1;
 }
 
 export async function setTransactionNote(db: SQLiteDatabase, id: string, note: string): Promise<void> {
