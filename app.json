@@ -38,7 +38,19 @@
     },
     "updates": {
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
-    }
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/b79e0949-9935-47a1-a8ce-f25a7ad851b0"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "b79e0949-9935-47a1-a8ce-f25a7ad851b0"
+      }
+    },
+    "owner": "silas.d"
   }
 }
