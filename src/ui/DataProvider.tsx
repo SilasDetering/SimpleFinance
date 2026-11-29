@@ -4,7 +4,16 @@ import { cashBalance, toLookup, type CategoryLookup } from '@/domain/cash';
 import { ACCOUNT_GIRO, type Category, type Rule, type Transaction } from '@/domain/types';
 import type { PromptExclusion } from '@/domain/categorize';
 import { applyReimbursements, openReimbursements, reimbursements, type Reimbursement } from '@/domain/reimburse';
-import { getBankBalance, getBudgetStartMonth, getCategories, getPromptExclusions, getRules, getTransactions } from '@/db/repo';
+import {
+  getBankBalance,
+  getBudgetStartMonth,
+  getCategories,
+  getPromptExclusions,
+  getRules,
+  getFeatureVisibility,
+  getTransactions,
+  type FeatureVisibility,
+} from '@/db/repo';
 
 /**
  * Hält alle Daten im Speicher. Für ein privates Haushaltsbuch (einige tausend Buchungen)
@@ -33,6 +42,8 @@ interface DataState {
   cashBalanceCents: number;
   /** Budget-Neustart (YYYY-MM): ältere Monate zählen nicht; null = alle */
   budgetStartMonth: string | null;
+  /** Welche optionalen Bereiche (Auswertungen, Budget, Bargeld) angezeigt werden */
+  features: FeatureVisibility;
   reload: () => Promise<void>;
 }
 
@@ -47,6 +58,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [promptExclusions, setPromptExclusions] = useState<PromptExclusion[]>([]);
   const [bankBalance, setBankBalance] = useState<DataState['bankBalance']>(null);
   const [budgetStartMonth, setBudgetStartMonth] = useState<string | null>(null);
+  const [features, setFeatures] = useState<FeatureVisibility>({ insights: true, budget: true, cash: true });
 
   // Laufen zwei Ladevorgänge gleichzeitig (z. B. Kategorie geändert und direkt Regel angelegt),
   // darf der ältere nicht nach dem neueren fertig werden und frische Daten überschreiben
@@ -54,13 +66,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const reload = useCallback(async () => {
     const load = ++latestLoad.current;
-    const [tx, cats, rs, bal, excl, start] = await Promise.all([
+    const [tx, cats, rs, bal, excl, start, feats] = await Promise.all([
       getTransactions(db),
       getCategories(db),
       getRules(db),
       getBankBalance(db, ACCOUNT_GIRO),
       getPromptExclusions(db),
       getBudgetStartMonth(db),
+      getFeatureVisibility(db),
     ]);
     if (load !== latestLoad.current) return;
     setPromptExclusions(excl);
@@ -69,6 +82,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setRules(rs);
     setBankBalance(bal);
     setBudgetStartMonth(start);
+    setFeatures(feats);
     setLoading(false);
   }, [db]);
 
@@ -99,9 +113,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       bankBalance,
       cashBalanceCents,
       budgetStartMonth,
+      features,
       reload,
     }),
-    [loading, transactions, ledger, reimbursementById, open, categories, categoryById, lookup, rules, promptExclusions, bankBalance, cashBalanceCents, budgetStartMonth, reload],
+    [loading, transactions, ledger, reimbursementById, open, categories, categoryById, lookup, rules, promptExclusions, bankBalance, cashBalanceCents, budgetStartMonth, features, reload],
   );
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

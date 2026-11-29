@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { todayIso } from '@/domain/dates';
 import { transactionsToCsv } from '@/domain/exportCsv';
@@ -14,9 +14,11 @@ import {
   exportBackup,
   recategorizeAll,
   restoreBackup,
+  setFeatureVisible,
+  type OptionalFeature,
 } from '@/db/repo';
 import { pickTextFile } from '@/ui/importCsv';
-import { CategoryBadge, Divider, Icon, ListRow } from '@/ui/components';
+import { CategoryBadge, Divider, HelpLabel, Icon, ListRow } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
 import { shareTextFile } from '@/ui/share';
 import { font, radius, space, useTheme } from '@/ui/theme';
@@ -24,7 +26,7 @@ import { font, radius, space, useTheme } from '@/ui/theme';
 export default function SettingsScreen() {
   const t = useTheme();
   const db = useSQLiteContext();
-  const { categories, categoryById, rules, transactions, promptExclusions, reload } = useData();
+  const { categories, categoryById, rules, transactions, promptExclusions, features, reload } = useData();
   const [busy, setBusy] = useState(false);
   const [newExclusion, setNewExclusion] = useState('');
 
@@ -37,6 +39,11 @@ export default function SettingsScreen() {
 
   const removeExclusion = async (id: string) => {
     await deletePromptExclusion(db, id);
+    await reload();
+  };
+
+  const toggleFeature = async (f: OptionalFeature, visible: boolean) => {
+    await setFeatureVisible(db, f, visible);
     await reload();
   };
 
@@ -157,11 +164,11 @@ export default function SettingsScreen() {
         </View>
 
         <View>
-          <Text style={[styles.section, font.caption, { color: t.textMuted }]}>Ohne Regel-Nachfrage</Text>
-          <Text style={[font.small, { color: t.textMuted, marginBottom: space.sm }]}>
-            Bei diesen Empfängern fragt die App nach dem Umkategorisieren nicht, ob eine Regel angelegt werden soll
-            (z. B. PayPal, wo jede Buchung etwas anderes ist).
-          </Text>
+          <HelpLabel
+            label="Ohne Regel-Nachfrage"
+            help="Bei diesen Empfängern fragt die App nach dem Umkategorisieren nicht, ob eine Regel angelegt werden soll (z. B. PayPal, wo jede Buchung etwas anderes ist)."
+            style={{ marginBottom: space.sm }}
+          />
           <View style={[styles.group, { backgroundColor: t.surface, paddingVertical: space.sm }]}>
             {promptExclusions.map((e, i) => (
               <View key={e.id}>
@@ -193,6 +200,32 @@ export default function SettingsScreen() {
                 <Icon name="add-circle" size={22} color={newExclusion.trim() ? t.text : t.textFaint} />
               </Pressable>
             </View>
+          </View>
+        </View>
+
+        <View>
+          <Text style={[styles.section, font.caption, { color: t.textMuted }]}>Bereiche</Text>
+          <View style={[styles.group, { backgroundColor: t.surface }]}>
+            {(
+              [
+                { key: 'insights', title: 'Auswertungen', icon: 'pie-chart-outline' },
+                { key: 'budget', title: 'Budget', icon: 'calculator-outline' },
+                { key: 'cash', title: 'Bargeld', icon: 'cash-outline' },
+              ] as const
+            ).map((row, i) => (
+              <View key={row.key}>
+                {i > 0 ? <Divider /> : null}
+                <View style={styles.switchRow}>
+                  <Icon name={row.icon} size={20} color={t.text} />
+                  <Text style={[font.body, { color: t.text, flex: 1 }]}>{row.title}</Text>
+                  <Switch
+                    value={features[row.key]}
+                    onValueChange={(v) => toggleFeature(row.key, v)}
+                    accessibilityLabel={`${row.title} anzeigen`}
+                  />
+                </View>
+              </View>
+            ))}
           </View>
         </View>
 
@@ -234,6 +267,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   section: { textTransform: 'uppercase', marginBottom: space.sm },
   group: { borderRadius: radius.lg, paddingHorizontal: space.lg },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   exclusionRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   plus: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
