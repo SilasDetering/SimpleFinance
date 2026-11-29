@@ -43,7 +43,7 @@ interface Section {
 export default function HistoryScreen() {
   const t = useTheme();
   const db = useSQLiteContext();
-  const { loading, transactions, ledger, openReimbursements, categories, categoryById, lookup, bankBalance, reload } = useData();
+  const { loading, transactions, ledger, openReimbursements, categories, categoryById, lookup, bankBalance, cashBalanceCents, reload } = useData();
   const changeCategory = useCategoryChange();
   const confirmDelete = useDeleteTransaction();
   const [filter, setFilter] = useState<TransactionFilter>(EMPTY_FILTER);
@@ -183,9 +183,26 @@ export default function HistoryScreen() {
       <Text style={[font.hero, { color: t.text, fontVariant: ['tabular-nums'] }]}>
         {bankBalance ? formatCents(bankBalance.cents) : '–'}
       </Text>
-      <Text style={[font.small, { color: t.textFaint, marginTop: 2 }]}>
-        {bankBalance ? `Stand ${formatDate(bankBalance.asOf)}` : 'Noch keine Daten importiert'}
-      </Text>
+      <View style={styles.subline}>
+        <Text style={[font.small, { color: t.textFaint }]}>
+          {bankBalance ? `Stand ${formatDate(bankBalance.asOf)}` : 'Noch keine Daten importiert'}
+        </Text>
+        {cashBalanceCents !== 0 ? (
+          // Bargeld dezent daneben; Antippen öffnet die Aufschlüsselung
+          <Pressable
+            onPress={() => router.push('/cash')}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Bargeld ${formatCents(cashBalanceCents)}, aufschlüsseln`}
+            style={({ pressed }) => [styles.cashLine, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Icon name="cash-outline" size={13} color={cashBalanceCents < 0 ? t.warning : t.textFaint} />
+            <Text style={[font.small, { color: cashBalanceCents < 0 ? t.warning : t.textFaint, fontVariant: ['tabular-nums'] }]}>
+              {formatCents(cashBalanceCents)} bar
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
 
       {transactions.length > 0 ? (
         <View style={styles.filterBar}>
@@ -360,6 +377,8 @@ function MenuIcon({ name }: { name: string }) {
 }
 
 const styles = StyleSheet.create({
+  subline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  cashLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.xs },
   addBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
