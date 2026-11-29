@@ -426,6 +426,15 @@ describe('Repository', () => {
     expect(named.every((t) => t.categoryId === 'leisure')).toBe(true);
   });
 
+  it('überträgt den eigenen Namen nicht auf stark abweichende Beträge', async () => {
+    await importParsedCsv(db, ACCOUNT_GIRO, 'a.csv', sample('ing-beispiel-aug-okt.csv'));
+    const spotify = (await getTransactions(db)).filter((t) => t.counterparty === 'Spotify AB');
+    const [aug, , oct] = [...spotify].sort((a, b) => a.bookingDate.localeCompare(b.bookingDate));
+    await db.runAsync('UPDATE transactions SET amount_cents = ? WHERE id = ?', aug.amountCents * 2, aug.id);
+    expect(await setTransactionAlias(db, oct.id, 'Musik-Abo')).toBe(1);
+    expect((await getTransactions(db)).find((t) => t.id === aug.id)!.alias).toBeNull();
+  });
+
   it('eigener Name überschreibt keinen anderen eigenen Namen und lässt sich wieder entfernen', async () => {
     await importParsedCsv(db, ACCOUNT_GIRO, 'a.csv', sample('ing-beispiel-aug-okt.csv'));
     const spotify = (await getTransactions(db)).filter((t) => t.counterparty === 'Spotify AB');

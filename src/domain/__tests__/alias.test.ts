@@ -25,10 +25,10 @@ describe('findAlias', () => {
     expect(findAlias(next, [tpl()])).toBe('AldiTalk Flat');
   });
 
-  it('ignoriert den Betrag', () => {
+  it('toleriert bis zu 10 % Betragsabweichung', () => {
     expect(findAlias({ ...next, amountCents: -870 }, [tpl()])).toBe('AldiTalk Flat');
-    expect(findAlias({ ...next, amountCents: -4999 }, [tpl()])).toBe('AldiTalk Flat');
-    expect(findAlias({ ...next, amountCents: 799 }, [tpl()])).toBe('AldiTalk Flat');
+    expect(findAlias({ ...next, amountCents: -1000 }, [tpl()])).toBeNull();
+    expect(findAlias({ ...next, amountCents: 799 }, [tpl()])).toBeNull();
   });
 
   it('greift nicht bei allgemeinem Zweck ohne Händlernamen', () => {

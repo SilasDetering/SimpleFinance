@@ -15,7 +15,7 @@ import {
   type RuleField,
   type Transaction,
 } from '@/domain/types';
-import { aliasKey, findAlias } from '@/domain/alias';
+import { aliasKey, amountsMatch, findAlias } from '@/domain/alias';
 import { newId } from './id';
 import { seedDefaultCategories } from './schema';
 
@@ -253,8 +253,8 @@ export async function setTransactionCategory(db: SQLiteDatabase, id: string, cat
 
 /**
  * Setzt den eigenen Namen (Alias) einer Buchung. Leerer Text entfernt ihn.
- * Der Name gilt auch für alle anderen Buchungen desselben Kontos mit gleichem Empfänger und
- * Verwendungszweck (siehe `aliasKey`), sofern sie noch keinen oder denselben alten Namen haben.
+ * Der Name gilt auch für alle anderen Buchungen desselben Kontos mit gleichem Empfänger,
+ * Verwendungszweck (siehe `aliasKey`) und ähnlichem Betrag (± 10 %), sofern sie noch keinen oder denselben alten Namen haben.
  * Einen anders lautenden eigenen Namen überschreibt er nie.
  * Ist die Kategorie nicht manuell gesetzt, werden die Regeln danach neu angewendet,
  * damit eine Regel auf den Alias (z. B. „AldiTalk Flat") sofort greift.
@@ -276,6 +276,7 @@ export async function setTransactionAlias(db: SQLiteDatabase, id: string, alias:
     for (const r of others) {
       if ((r.alias ?? null) !== null && r.alias !== oldAlias) continue;
       if (aliasKey({ counterparty: r.counterparty, purpose: r.purpose }) !== key) continue;
+      if (!amountsMatch(r.amount_cents, self.amount_cents)) continue;
       ids.push(r.id);
     }
   }

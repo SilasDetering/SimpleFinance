@@ -6,8 +6,8 @@ import { normalize } from './categorize';
  * Typischer Fall: PayPal-Lastschriften, bei denen der Empfänger immer „PayPal" heißt.
  *
  * „Dieselbe Zahlung" heißt: gleicher Empfänger und gleicher Verwendungszweck (wechselnde Nummern
- * wie Rechnungs- oder PayPal-Referenzen ignoriert). Der Betrag spielt keine Rolle, damit auch
- * schwankende Einkäufe beim selben Händler erkannt werden. Damit allgemeine Zwecke wie
+ * wie Rechnungs- oder PayPal-Referenzen ignoriert) und ein Betrag mit gleichem Vorzeichen und
+ * höchstens 10 % Abweichung. Damit allgemeine Zwecke wie
  * „PayPal Zahlung" nicht verschiedene Händler zusammenwerfen, muss der Zweck neben solchen
  * Füllwörtern noch etwas Eigenes enthalten (z. B. den Händlernamen).
  */
@@ -22,6 +22,8 @@ export interface AliasTemplate extends AliasCandidate {
   alias: string;
   bookingDate: string;
 }
+
+export const ALIAS_AMOUNT_TOLERANCE = 0.1;
 
 /** Wörter, die in vielen Verwendungszwecken stehen und allein nichts über den Händler sagen. */
 const GENERIC_WORDS = new Set(
@@ -40,6 +42,13 @@ export function stableText(s: string): string {
     .replace(/\bpp\b/g, ' ') // Rest der PayPal-Referenz „PP.1234.PP"
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** Beträge mit gleichem Vorzeichen und höchstens 10 % Abweichung. */
+export function amountsMatch(a: number, b: number): boolean {
+  if (a === 0 || b === 0 || Math.sign(a) !== Math.sign(b)) return false;
+  const ref = Math.max(Math.abs(a), Math.abs(b));
+  return Math.abs(Math.abs(a) - Math.abs(b)) <= ref * ALIAS_AMOUNT_TOLERANCE;
 }
 
 /** Lässt sich der Text (ohne Leerzeichen) vollständig in Füllwörter zerlegen? */
@@ -80,6 +89,7 @@ export function findAlias(tx: AliasCandidate, templates: AliasTemplate[]): strin
   for (const tpl of templates) {
     if (!tpl.alias.trim()) continue;
     if (aliasKey(tpl) !== key) continue;
+    if (!amountsMatch(tx.amountCents, tpl.amountCents)) continue;
     if (!best || tpl.bookingDate > best.bookingDate) best = tpl;
   }
   return best ? best.alias.trim() : null;
