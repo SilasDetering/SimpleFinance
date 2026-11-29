@@ -43,7 +43,7 @@ interface Section {
 export default function HistoryScreen() {
   const t = useTheme();
   const db = useSQLiteContext();
-  const { loading, transactions, ledger, openReimbursements, categories, categoryById, lookup, bankBalance, cashBalanceCents, reload } = useData();
+  const { loading, transactions, ledger, openReimbursements, categories, categoryById, lookup, bankBalance, cashBalanceCents, features, reload } = useData();
   const changeCategory = useCategoryChange();
   const confirmDelete = useDeleteTransaction();
   const [filter, setFilter] = useState<TransactionFilter>(EMPTY_FILTER);
@@ -172,7 +172,7 @@ export default function HistoryScreen() {
       <View style={styles.topBar}>
         <Text style={[font.small, { color: t.textMuted }]}>Kontostand · ING Girokonto</Text>
         <Pressable
-          onPress={() => setMenuOpen(true)}
+          onPress={() => (features.cash ? setMenuOpen(true) : runImport())}
           style={({ pressed }) => [styles.addBtn, { backgroundColor: t.text, opacity: pressed ? 0.8 : 1 }]}
           accessibilityLabel="Hinzufügen"
           hitSlop={8}
@@ -187,7 +187,7 @@ export default function HistoryScreen() {
         <Text style={[font.small, { color: t.textFaint }]}>
           {bankBalance ? `Stand ${formatDate(bankBalance.asOf)}` : 'Noch keine Daten importiert'}
         </Text>
-        {cashBalanceCents !== 0 ? (
+        {features.cash && cashBalanceCents !== 0 ? (
           // Bargeld dezent daneben; Antippen öffnet die Aufschlüsselung
           <Pressable
             onPress={() => router.push('/cash')}
@@ -323,20 +323,24 @@ export default function HistoryScreen() {
           left={<MenuIcon name="download-outline" />}
           onPress={runImport}
         />
-        <Divider />
-        <ListRow
-          title="Bar-Ausgabe"
-          subtitle="z. B. 8 € beim Bäcker"
-          left={<MenuIcon name="remove-circle-outline" />}
-          onPress={() => openCashEntry('expense')}
-        />
-        <Divider />
-        <ListRow
-          title="Bargeld erhalten"
-          subtitle="z. B. Geschenk oder Verkauf"
-          left={<MenuIcon name="add-circle-outline" />}
-          onPress={() => openCashEntry('income')}
-        />
+        {features.cash ? (
+          <>
+            <Divider />
+            <ListRow
+              title="Bar-Ausgabe"
+              subtitle="z. B. 8 € beim Bäcker"
+              left={<MenuIcon name="remove-circle-outline" />}
+              onPress={() => openCashEntry('expense')}
+            />
+            <Divider />
+            <ListRow
+              title="Bargeld erhalten"
+              subtitle="z. B. Geschenk oder Verkauf"
+              left={<MenuIcon name="add-circle-outline" />}
+              onPress={() => openCashEntry('income')}
+            />
+          </>
+        ) : null}
       </BottomSheet>
 
       <FilterSheet

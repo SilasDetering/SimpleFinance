@@ -178,25 +178,27 @@ export async function setBudgetStartMonth(db: SQLiteDatabase, month: string | nu
   }
 }
 
-/** Optionale Tabs, die sich in den Einstellungen ausblenden lassen. Standard: alle sichtbar. */
-export type OptionalTab = 'insights' | 'budget';
-export type TabVisibility = Record<OptionalTab, boolean>;
+/**
+ * Optionale Bereiche, die sich in den Einstellungen ausblenden lassen: die Tabs Auswertungen
+ * und Budget sowie das Bargeld-Tracking. Standard: alle sichtbar. Ausblenden löscht keine Daten.
+ */
+export const OPTIONAL_FEATURES = ['insights', 'budget', 'cash'] as const;
+export type OptionalFeature = (typeof OPTIONAL_FEATURES)[number];
+export type FeatureVisibility = Record<OptionalFeature, boolean>;
 
-const tabSettingId = (tab: OptionalTab) => `tab_hidden_${tab}`;
+const featureSettingId = (f: OptionalFeature) => `hidden_${f}`;
 
-export async function getTabVisibility(db: SQLiteDatabase): Promise<TabVisibility> {
-  const rows = await db.getAllAsync<{ id: string; value: string | null }>(
-    "SELECT id, value FROM settings WHERE id LIKE 'tab_hidden_%'",
-  );
+export async function getFeatureVisibility(db: SQLiteDatabase): Promise<FeatureVisibility> {
+  const rows = await db.getAllAsync<{ id: string; value: string | null }>("SELECT id, value FROM settings WHERE id LIKE 'hidden_%'");
   const hidden = new Set(rows.filter((r) => r.value === '1').map((r) => r.id));
-  return { insights: !hidden.has(tabSettingId('insights')), budget: !hidden.has(tabSettingId('budget')) };
+  return Object.fromEntries(OPTIONAL_FEATURES.map((f) => [f, !hidden.has(featureSettingId(f))])) as FeatureVisibility;
 }
 
-export async function setTabVisible(db: SQLiteDatabase, tab: OptionalTab, visible: boolean): Promise<void> {
+export async function setFeatureVisible(db: SQLiteDatabase, f: OptionalFeature, visible: boolean): Promise<void> {
   if (visible) {
-    await db.runAsync('DELETE FROM settings WHERE id = ?', tabSettingId(tab));
+    await db.runAsync('DELETE FROM settings WHERE id = ?', featureSettingId(f));
   } else {
-    await db.runAsync('INSERT OR REPLACE INTO settings (id, value) VALUES (?, ?)', tabSettingId(tab), '1');
+    await db.runAsync('INSERT OR REPLACE INTO settings (id, value) VALUES (?, ?)', featureSettingId(f), '1');
   }
 }
 

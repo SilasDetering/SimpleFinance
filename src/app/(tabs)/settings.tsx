@@ -14,8 +14,8 @@ import {
   exportBackup,
   recategorizeAll,
   restoreBackup,
-  setTabVisible,
-  type OptionalTab,
+  setFeatureVisible,
+  type OptionalFeature,
 } from '@/db/repo';
 import { pickTextFile } from '@/ui/importCsv';
 import { CategoryBadge, Divider, HelpLabel, Icon, ListRow } from '@/ui/components';
@@ -26,7 +26,7 @@ import { font, radius, space, useTheme } from '@/ui/theme';
 export default function SettingsScreen() {
   const t = useTheme();
   const db = useSQLiteContext();
-  const { categories, categoryById, rules, transactions, promptExclusions, tabVisibility, reload } = useData();
+  const { categories, categoryById, rules, transactions, promptExclusions, features, reload } = useData();
   const [busy, setBusy] = useState(false);
   const [newExclusion, setNewExclusion] = useState('');
 
@@ -42,8 +42,8 @@ export default function SettingsScreen() {
     await reload();
   };
 
-  const toggleTab = async (tab: OptionalTab, visible: boolean) => {
-    await setTabVisible(db, tab, visible);
+  const toggleFeature = async (f: OptionalFeature, visible: boolean) => {
+    await setFeatureVisible(db, f, visible);
     await reload();
   };
 
@@ -204,23 +204,24 @@ export default function SettingsScreen() {
         </View>
 
         <View>
-          <Text style={[styles.section, font.caption, { color: t.textMuted }]}>Tabs</Text>
+          <Text style={[styles.section, font.caption, { color: t.textMuted }]}>Bereiche</Text>
           <View style={[styles.group, { backgroundColor: t.surface }]}>
             {(
               [
-                { tab: 'insights', title: 'Auswertungen', icon: 'pie-chart-outline' },
-                { tab: 'budget', title: 'Budget', icon: 'calculator-outline' },
+                { key: 'insights', title: 'Auswertungen', icon: 'pie-chart-outline' },
+                { key: 'budget', title: 'Budget', icon: 'calculator-outline' },
+                { key: 'cash', title: 'Bargeld', icon: 'cash-outline' },
               ] as const
             ).map((row, i) => (
-              <View key={row.tab}>
+              <View key={row.key}>
                 {i > 0 ? <Divider /> : null}
                 <View style={styles.switchRow}>
                   <Icon name={row.icon} size={20} color={t.text} />
                   <Text style={[font.body, { color: t.text, flex: 1 }]}>{row.title}</Text>
                   <Switch
-                    value={tabVisibility[row.tab]}
-                    onValueChange={(v) => toggleTab(row.tab, v)}
-                    accessibilityLabel={`Tab ${row.title} anzeigen`}
+                    value={features[row.key]}
+                    onValueChange={(v) => toggleFeature(row.key, v)}
+                    accessibilityLabel={`${row.title} anzeigen`}
                   />
                 </View>
               </View>
