@@ -39,6 +39,11 @@ describe('findAlias', () => {
     expect(isDistinctivePurpose('1054410816932/. Ihr Einka uf bei')).toBe(false);
   });
 
+  it('erkennt echte AldiTalk-Zwecke mit wechselnder Nummer als gleich', () => {
+    const t = tpl({ purpose: '1053763621094/. AldiTalk, Ihr Einka uf bei AldiTalk', alias: 'AldiTalk - Internet' });
+    expect(findAlias({ ...next, purpose: '1053122911729/. AldiTalk, Ihr Einka uf bei AldiTalk' }, [t])).toBe('AldiTalk - Internet');
+  });
+
   it('erkennt AldiTalk über PayPal trotz wechselnder Nummer und Zeilenumbruch', () => {
     const t = tpl({ purpose: '1054410816932/. AldiTalk, Ihr Einka uf bei AldiTalk', alias: 'AldiTalk - Internet' });
     expect(findAlias({ ...next, purpose: '1061234567890/. AldiTalk, Ihr Einkauf bei Ald iTalk' }, [t])).toBe('AldiTalk - Internet');
