@@ -20,7 +20,7 @@ import {
 } from '@/domain/stats';
 import { isHorizontalIntent, monthSwipeDirection } from '@/domain/swipe';
 import { ACCOUNT_GIRO, CATEGORY_OTHER } from '@/domain/types';
-import { Card, CategoryBadge, Divider, Icon, SectionTitle } from '@/ui/components';
+import { Card, CategoryBadge, Divider, HelpLabel, Icon, SectionTitle } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
 import { DonutChart } from '@/ui/DonutChart';
 import { font, radius, space, useTheme } from '@/ui/theme';
@@ -442,12 +442,13 @@ export default function InsightsScreen() {
           style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
         >
           <Card>
-            <SectionTitle right={<Icon name="chevron-forward" size={16} color={t.textFaint} />}>Bargeld-Bestand</SectionTitle>
+            <HelpLabel
+              label="Bargeld-Bestand"
+              right={<Icon name="chevron-forward" size={16} color={t.textFaint} />}
+              help="Abhebungen und erhaltenes Bargeld minus Bar-Ausgaben und Einzahlungen. Zählt nicht zum Kontostand. Antippen für alle Buchungen dazu."
+              style={{ marginBottom: space.sm }}
+            />
             <Text style={[font.title, { color: cashBalanceCents < 0 ? t.warning : t.text }]}>{formatCents(cashBalanceCents)}</Text>
-            <Text style={[font.small, { color: t.textMuted, marginTop: 2 }]}>
-              Abhebungen und erhaltenes Bargeld minus Bar-Ausgaben und Einzahlungen. Zählt nicht zum Kontostand.
-              Antippen für alle Buchungen dazu.
-            </Text>
             {cashBalanceCents < 0 ? (
               <View style={[styles.warning, { backgroundColor: t.warningBg }]}>
                 <Icon name="alert-circle-outline" size={18} color={t.warning} />

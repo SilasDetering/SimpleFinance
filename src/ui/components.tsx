@@ -108,6 +108,45 @@ export function SectionTitle({ children, right }: { children: React.ReactNode; r
   );
 }
 
+/**
+ * Abschnitts-Titel mit kleinem Fragezeichen: Die Erklärung ist eingeklappt und
+ * klappt beim Antippen des Symbols darunter auf.
+ */
+export function HelpLabel({
+  label,
+  help,
+  right,
+  style,
+}: {
+  label: string;
+  help: React.ReactNode;
+  right?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const t = useTheme();
+  const [open, setOpen] = React.useState(false);
+  return (
+    <View style={style}>
+      <View style={styles.helpRow}>
+        <View style={styles.helpLabel}>
+          <Text style={[font.caption, { color: t.textMuted, textTransform: 'uppercase' }]}>{label}</Text>
+          <Pressable
+            onPress={() => setOpen((o) => !o)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={open ? `Erklärung zu ${label} ausblenden` : `Erklärung zu ${label} anzeigen`}
+            accessibilityState={{ expanded: open }}
+          >
+            <Icon name={open ? 'help-circle' : 'help-circle-outline'} size={15} color={open ? t.textMuted : t.textFaint} />
+          </Pressable>
+        </View>
+        {right}
+      </View>
+      {open ? <Text style={[font.small, { color: t.textMuted, marginTop: space.xs }]}>{help}</Text> : null}
+    </View>
+  );
+}
+
 export function Button({
   title,
   onPress,
@@ -195,6 +234,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     maxWidth: 200,
   },
+  helpRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  helpLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sectionTitle: {
     flexDirection: 'row',
     justifyContent: 'space-between',

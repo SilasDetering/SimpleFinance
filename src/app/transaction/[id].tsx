@@ -8,7 +8,7 @@ import { ACCOUNT_CASH, CATEGORY_CASH } from '@/domain/types';
 import { setTransactionAlias, setTransactionNote } from '@/db/repo';
 import { CategoryPicker } from '@/ui/CategoryPicker';
 import { ReimburseSection } from '@/ui/ReimburseSection';
-import { Button, CategoryBadge, Divider, Icon } from '@/ui/components';
+import { Button, CategoryBadge, Divider, HelpLabel, Icon } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
 import { displayTitle } from '@/ui/TransactionRow';
 import { font, radius, space, useTheme } from '@/ui/theme';
@@ -139,7 +139,10 @@ export default function TransactionDetail() {
 
         {!isCash ? (
           <View style={{ gap: space.sm }}>
-            <Text style={[font.caption, { color: t.textMuted, textTransform: 'uppercase' }]}>Eigener Name</Text>
+            <HelpLabel
+              label="Eigener Name"
+              help={`Wird statt „${tx.counterparty || 'Empfänger'}" angezeigt. Regeln prüfen den Namen mit, so lässt sich z. B. eine PayPal-Zahlung gezielt einer Kategorie zuordnen.`}
+            />
             <TextInput
               value={alias}
               onChangeText={setAlias}
@@ -150,10 +153,6 @@ export default function TransactionDetail() {
               returnKeyType="done"
               style={[font.body, styles.input, styles.singleLine, { color: t.text, backgroundColor: t.surface }]}
             />
-            <Text style={[font.small, { color: t.textMuted }]}>
-              Wird statt „{tx.counterparty || 'Empfänger'}" angezeigt. Regeln prüfen den Namen mit, so lässt sich z. B. eine
-              PayPal-Zahlung gezielt einer Kategorie zuordnen.
-            </Text>
           </View>
         ) : null}
 

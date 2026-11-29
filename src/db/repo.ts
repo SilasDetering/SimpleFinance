@@ -178,6 +178,28 @@ export async function setBudgetStartMonth(db: SQLiteDatabase, month: string | nu
   }
 }
 
+/** Optionale Tabs, die sich in den Einstellungen ausblenden lassen. Standard: alle sichtbar. */
+export type OptionalTab = 'insights' | 'budget';
+export type TabVisibility = Record<OptionalTab, boolean>;
+
+const tabSettingId = (tab: OptionalTab) => `tab_hidden_${tab}`;
+
+export async function getTabVisibility(db: SQLiteDatabase): Promise<TabVisibility> {
+  const rows = await db.getAllAsync<{ id: string; value: string | null }>(
+    "SELECT id, value FROM settings WHERE id LIKE 'tab_hidden_%'",
+  );
+  const hidden = new Set(rows.filter((r) => r.value === '1').map((r) => r.id));
+  return { insights: !hidden.has(tabSettingId('insights')), budget: !hidden.has(tabSettingId('budget')) };
+}
+
+export async function setTabVisible(db: SQLiteDatabase, tab: OptionalTab, visible: boolean): Promise<void> {
+  if (visible) {
+    await db.runAsync('DELETE FROM settings WHERE id = ?', tabSettingId(tab));
+  } else {
+    await db.runAsync('INSERT OR REPLACE INTO settings (id, value) VALUES (?, ?)', tabSettingId(tab), '1');
+  }
+}
+
 /** Löscht eine Kategorie. Systemkategorien (Bargeld, Sonstiges) sind geschützt. Buchungen werden neu kategorisiert. */
 export async function deleteCategory(db: SQLiteDatabase, id: string): Promise<void> {
   const row = await db.getFirstAsync<{ is_system: number }>('SELECT is_system FROM categories WHERE id = ?', id);

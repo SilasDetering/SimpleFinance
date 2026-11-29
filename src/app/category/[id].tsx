@@ -10,7 +10,7 @@ import { formatCents, parseGermanAmount } from '@/domain/money';
 import type { BudgetKind, CategoryType, Rule, RuleField } from '@/domain/types';
 import { addRule, deleteCategory, deleteRule, recategorizeAll, saveCategory } from '@/db/repo';
 import { BudgetKindSegment } from '@/ui/BudgetKindSegment';
-import { Button, Icon } from '@/ui/components';
+import { Button, HelpLabel, Icon } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
 import { font, radius, space, useTheme } from '@/ui/theme';
 
@@ -239,10 +239,11 @@ export default function CategoryEditor() {
           </View>
         </Field>
 
-        <Field label="Schlüsselwörter">
-          <Text style={[font.small, { color: t.textMuted }]}>
-            Buchungen, deren Empfänger oder Verwendungszweck eines dieser Wörter enthält, landen automatisch hier (Groß-/Kleinschreibung egal).
-          </Text>
+        <View style={{ gap: space.sm }}>
+          <HelpLabel
+            label="Schlüsselwörter"
+            help="Buchungen, deren Empfänger oder Verwendungszweck eines dieser Wörter enthält, landen automatisch hier (Groß-/Kleinschreibung egal)."
+          />
           <View style={styles.wrap}>
             {draftRules.map((r, i) => (
               <View key={`${r.id ?? 'new'}-${r.keyword}-${i}`} style={[styles.ruleChip, { backgroundColor: t.surface }]}>
@@ -277,7 +278,7 @@ export default function CategoryEditor() {
               </Pressable>
             ))}
           </View>
-        </Field>
+        </View>
 
         <Button title="Speichern" onPress={save} />
         {existing && !existing.isSystem ? (
