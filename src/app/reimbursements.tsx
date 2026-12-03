@@ -8,6 +8,7 @@ import { Card, CategoryBadge, Divider, Icon, SectionTitle } from '@/ui/component
 import { useData } from '@/ui/DataProvider';
 import { displayTitle } from '@/ui/TransactionRow';
 import { font, space, useTheme } from '@/ui/theme';
+import { readable } from '@/ui/layout';
 
 /** Offene Erstattungen: Wer schuldet mir noch was? Darunter die zuletzt erledigten. */
 export default function ReimbursementsScreen() {
@@ -24,7 +25,7 @@ export default function ReimbursementsScreen() {
   );
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl, gap: space.lg }}>
+    <ScrollView contentContainerStyle={[readable, { padding: space.lg, paddingBottom: space.xxl, gap: space.lg }]}>
       <Card>
         <Text style={[font.small, { color: t.textMuted }]}>Noch offen</Text>
         <Text style={[font.hero, { color: t.text, fontVariant: ['tabular-nums'] }]}>{formatCents(openTotal)}</Text>

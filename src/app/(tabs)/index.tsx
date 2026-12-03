@@ -28,6 +28,7 @@ import { TransactionRow } from '@/ui/TransactionRow';
 import { font, radius, space, useTheme } from '@/ui/theme';
 import { useCategoryChange } from '@/ui/useCategoryChange';
 import { useDeleteTransaction } from '@/ui/useDeleteTransaction';
+import { readable } from '@/ui/layout';
 
 interface Section {
   key: string;
@@ -278,7 +279,8 @@ export default function HistoryScreen() {
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
+        // Auf dem iPad mittig in lesbarer Breite, damit Name und Betrag zusammenbleiben
+        contentContainerStyle={[readable, { paddingHorizontal: space.lg, paddingBottom: space.xxl }]}
         ListHeaderComponent={header}
         stickySectionHeadersEnabled={false}
         renderSectionHeader={({ section }) => (

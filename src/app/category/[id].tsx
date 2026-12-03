@@ -13,6 +13,7 @@ import { BudgetKindSegment } from '@/ui/BudgetKindSegment';
 import { Button, HelpLabel, Icon } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
 import { font, radius, space, useTheme } from '@/ui/theme';
+import { readable } from '@/ui/layout';
 
 const TYPE_LABEL: Record<CategoryType, string> = { expense: 'Ausgabe', income: 'Einnahme', transfer: 'Umbuchung' };
 const FIELD_LABEL: Record<RuleField, string> = {
@@ -143,7 +144,7 @@ export default function CategoryEditor() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: isNew ? 'Neue Kategorie' : existing!.name }} />
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.xl, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.xl, paddingBottom: space.xxl }]} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center' }}>
           <View style={[styles.preview, { backgroundColor: color + (t.dark ? '33' : '22') }]}>
             <Icon name={icon} size={30} color={color} />

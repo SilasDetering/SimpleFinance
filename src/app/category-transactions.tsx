@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { BarChart } from 'react-native-gifted-charts';
 import { formatMonth, formatMonthShort } from '@/domain/dates';
 import { formatCents, formatCentsShort } from '@/domain/money';
@@ -13,6 +13,7 @@ import { TransactionRow } from '@/ui/TransactionRow';
 import { font, space, useTheme } from '@/ui/theme';
 import { useCategoryChange } from '@/ui/useCategoryChange';
 import { useDeleteTransaction } from '@/ui/useDeleteTransaction';
+import { readable, useLayout } from '@/ui/layout';
 
 /** Einzelposten einer Kategorie im gewählten Zeitraum (aus den Auswertungen). */
 export default function CategoryTransactionsScreen() {
@@ -30,11 +31,11 @@ export default function CategoryTransactionsScreen() {
   const name = category?.name ?? (id === CATEGORY_OTHER ? 'Sonstiges' : 'Kategorie');
 
   // Monatsverlauf: so viele Monate wie Daten vorhanden, höchstens 12
-  const { width } = useWindowDimensions();
+  const { readableWidth } = useLayout();
   const series = useMemo(() => categoryMonthlySeries(transactions, lookup, id, 12), [transactions, lookup, id]);
   const average = series.length ? Math.round(series.reduce((s, m) => s + m.cents, 0) / series.length) : 0;
   const color = category?.color ?? t.textMuted;
-  const chartWidth = width - space.lg * 4 - 40;
+  const chartWidth = readableWidth - space.lg * 2 - 40;
   const spacing = series.length > 8 ? 6 : 12;
   const barWidth = Math.max(6, Math.min(32, Math.floor((chartWidth - spacing * (series.length + 1)) / Math.max(series.length, 1))));
   // Runde Achsenwerte (1, 2, 5 × 10ⁿ) statt krummer Zahlen
@@ -77,7 +78,7 @@ export default function CategoryTransactionsScreen() {
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
+        contentContainerStyle={[readable, { paddingHorizontal: space.lg, paddingBottom: space.xxl }]}
         ListHeaderComponent={
           <View style={[styles.header, { borderBottomColor: t.border }]}>
             <CategoryBadge category={category} size={48} />

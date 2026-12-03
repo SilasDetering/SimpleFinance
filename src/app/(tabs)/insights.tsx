@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BarChart, LineChart } from 'react-native-gifted-charts';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { incomeExpense } from '@/domain/cash';
@@ -20,14 +20,16 @@ import {
 } from '@/domain/stats';
 import { isHorizontalIntent, monthSwipeDirection } from '@/domain/swipe';
 import { ACCOUNT_GIRO, CATEGORY_OTHER } from '@/domain/types';
-import { Card, CategoryBadge, Divider, HelpLabel, Icon, SectionTitle } from '@/ui/components';
+import { Card, CategoryBadge, Columns, Divider, HelpLabel, Icon, SectionTitle } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
 import { DonutChart } from '@/ui/DonutChart';
+import { useLayout, wide } from '@/ui/layout';
 import { font, radius, space, useTheme } from '@/ui/theme';
 
 export default function InsightsScreen() {
   const t = useTheme();
-  const { width } = useWindowDimensions();
+  // Auf dem iPad zwei Spalten; Diagramme richten sich nach der Spaltenbreite
+  const { columnWidth } = useLayout();
   // Auswertungen rechnen mit `ledger` (offene Erstattungen und Rückzahlungen ausgeblendet),
   // der Kontostand-Verlauf mit allen Buchungen
   const { transactions: allTransactions, ledger: transactions, categoryById, lookup, cashBalanceCents, features } = useData();
@@ -107,7 +109,7 @@ export default function InsightsScreen() {
     [allTransactions],
   );
 
-  const chartWidth = width - space.lg * 4 - 40;
+  const chartWidth = columnWidth - space.lg * 2 - 40;
   const pieValues = useMemo(() => byCategory.map((c) => c.cents), [byCategory]);
   const pieColors = useMemo(
     () => byCategory.map((c) => categoryById.get(c.categoryId)?.color ?? t.textFaint),
@@ -130,7 +132,8 @@ export default function InsightsScreen() {
       },
       { value: b.expenseCents / 100, frontColor: t.dark ? '#5B6270' : '#C7CCD4' },
     ]);
-    const barGroupWidth = Math.max(8, Math.floor((chartWidth - bars.length * 14) / (bars.length * 2)));
+    // Pro Monat zwei Balken plus 3 px und 14 px Abstand, dazu 6 px am Anfang: so passt alles in die Breite
+    const barGroupWidth = Math.max(8, Math.floor((chartWidth - 6 - bars.length * (3 + 14)) / (bars.length * 2)));
     return (
       <BarChart
         data={barData}
@@ -205,11 +208,11 @@ export default function InsightsScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top']}>
       <ScrollView
         scrollEnabled={!chartGesture}
-        contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl, gap: space.lg }}
+        contentContainerStyle={[wide, { padding: space.lg, paddingBottom: space.xxl, gap: space.lg }]}
         {...pan.panHandlers}
       >
         {/* Zeitraum-Auswahl */}
-        <View style={styles.periodRow}>
+        <View style={[styles.periodRow, styles.header]}>
           <Pressable onPress={() => step(-1)} disabled={!canPrev} hitSlop={10} style={{ opacity: canPrev ? 1 : 0.25 }} accessibilityLabel="Vorheriger Monat">
             <Icon name="chevron-back" size={22} color={t.text} />
           </Pressable>
@@ -220,7 +223,7 @@ export default function InsightsScreen() {
             <Icon name="chevron-forward" size={22} color={t.text} />
           </Pressable>
         </View>
-        <View style={[styles.segment, { backgroundColor: t.surface }]}>
+        <View style={[styles.segment, styles.header, { backgroundColor: t.surface }]}>
           {(['month', 'all'] as const).map((k) => (
             <Pressable
               key={k}
@@ -234,233 +237,242 @@ export default function InsightsScreen() {
           ))}
         </View>
 
-        {/* Kennzahlen */}
-        <Card>
-          <View style={styles.kpis}>
-            <Kpi label="Einnahmen" value={formatCents(totals.incomeCents)} color={t.income} onPress={openIncome} />
-            <Kpi label="Ausgaben" value={formatCents(totals.expenseCents)} />
-          </View>
-          <Divider />
-          <View style={[styles.kpis, { paddingTop: space.md }]}>
-            <Kpi label="Saldo" value={formatCents(totals.saldoCents, { sign: true })} color={totals.saldoCents >= 0 ? t.income : t.text} />
-            <Kpi label="Sparquote" value={rate === null ? '–' : formatPercent(rate)} />
-          </View>
-        </Card>
-
-        {/* Ausgaben nach Kategorie */}
-        <Card>
-          <SectionTitle>Ausgaben nach Kategorie</SectionTitle>
-          {byCategory.length === 0 ? (
-            <Text style={[font.small, { color: t.textMuted }]}>Keine Ausgaben in diesem Zeitraum.</Text>
-          ) : (
+        <Columns
+          left={
             <>
-              <View style={{ alignItems: 'center', paddingVertical: space.md }}>
-                <DonutChart
-                  values={pieValues}
-                  colors={pieColors}
-                  gapColor={t.surface}
-                  selectedIndex={selectedIndex >= 0 ? selectedIndex : null}
-                  onSelect={(i) => setSelectedCat(i === null ? null : byCategory[i]?.categoryId ?? null)}
-                  onGestureActive={setChartGesture}
-                  onPressCenter={() => (selectedShare ? openCategory(selectedShare.categoryId) : undefined)}
-                  onPressSelected={() => setSelectedCat(null)}
-                >
-                  {selectedShare ? (
-                    <>
-                      <Text style={[font.caption, { color: t.textMuted, textAlign: 'center' }]} numberOfLines={1}>
-                        {catName(selectedShare.categoryId)}
-                      </Text>
-                      <Text style={[font.bodyStrong, { color: t.text }]}>{formatCentsShort(selectedShare.cents)}</Text>
-                      <Text style={[font.small, { color: t.textMuted }]}>{formatPercent(selectedShare.share)}</Text>
-                    </>
-                  ) : (
-                    <>
-                      <Text style={[font.caption, { color: t.textMuted }]}>Ausgaben</Text>
-                      <Text style={[font.bodyStrong, { color: t.text }]}>{formatCentsShort(totals.expenseCents)}</Text>
-                    </>
-                  )}
-                </DonutChart>
-              </View>
-              {byCategory.map((c) => {
-                const cat = categoryById.get(c.categoryId);
-                const isSelected = c.categoryId === selectedCat;
-                return (
-                  <Pressable
-                    key={c.categoryId}
-                    onPress={() => openCategory(c.categoryId)}
-                    style={({ pressed }) => [
-                      styles.catRow,
-                      styles.catRowSelectable,
-                      { opacity: pressed ? 0.6 : selectedCat && !isSelected ? 0.45 : 1 },
-                      isSelected && { backgroundColor: `${cat?.color ?? t.textFaint}22` },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected }}
-                  >
-                    <View style={[styles.dot, { backgroundColor: cat?.color ?? t.textFaint }]} />
-                    <Text style={[isSelected ? font.bodyStrong : font.body, { color: t.text, flex: 1 }]} numberOfLines={1}>
-                      {catName(c.categoryId)}
-                    </Text>
-                    <Text style={[font.small, { color: t.textMuted, width: 48, textAlign: 'right' }]}>{formatPercent(c.share)}</Text>
-                    <Text style={[font.bodyStrong, { color: t.text, minWidth: 88, textAlign: 'right', fontVariant: ['tabular-nums'] }]}>
-                      {formatCents(c.cents)}
-                    </Text>
-                    <Icon name="chevron-forward" size={14} color={t.textFaint} />
-                  </Pressable>
-                );
-              })}
-            </>
-          )}
-        </Card>
-
-        {/* Vergleich zum Durchschnitt */}
-        {deviations.length > 0 ? (
-          <Card>
-            <SectionTitle>Im Vergleich zu deinem Ø</SectionTitle>
-            {deviations.map((d) => {
-              const cat = categoryById.get(d.categoryId);
-              const up = d.deviation > 0;
-              return (
-                <Pressable
-                  key={d.categoryId}
-                  onPress={() => openCategory(d.categoryId)}
-                  style={({ pressed }) => [styles.catRow, { opacity: pressed ? 0.6 : 1 }]}
-                  accessibilityRole="button"
-                >
-                  <CategoryBadge category={cat} size={28} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[font.body, { color: t.text }]}>{cat?.name ?? 'Sonstiges'}</Text>
-                    <Text style={[font.small, { color: t.textMuted }]}>
-                      {formatCents(d.currentCents)} statt Ø {formatCents(d.averageCents)}
-                    </Text>
-                  </View>
-                  <Text style={[font.bodyStrong, { color: up ? t.warning : t.income }]}>
-                    {up ? '+' : '−'}
-                    {formatPercent(Math.abs(d.deviation))}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </Card>
-        ) : null}
-
-        {/* Einnahmen vs. Ausgaben */}
-        <Card>
-          <SectionTitle
-            right={
-              <View style={{ flexDirection: 'row', gap: space.sm }}>
-                {([6, 12] as const).map((n) => (
-                  <Pressable key={n} onPress={() => setBarMonths(n)} hitSlop={6}>
-                    <Text style={[font.smallStrong, { color: barMonths === n ? t.text : t.textFaint }]}>{n} M</Text>
-                  </Pressable>
-                ))}
-              </View>
-            }
-          >
-            Einnahmen vs. Ausgaben
-          </SectionTitle>
-          {barChart}
-          <View style={styles.legend}>
-            <Legend color={t.income} label="Einnahmen" />
-            <Legend color={t.dark ? '#5B6270' : '#C7CCD4'} label="Ausgaben" />
-          </View>
-        </Card>
-
-        {/* Top-Empfänger */}
-        {top.length > 0 ? (
-          <Card>
-            <SectionTitle>Top 5 Empfänger</SectionTitle>
-            {top.map((c, i) => (
-              <View key={c.name} style={styles.catRow}>
-                <Text style={[font.smallStrong, { color: t.textFaint, width: 16 }]}>{i + 1}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={[font.body, { color: t.text }]} numberOfLines={1}>
-                    {c.name}
-                  </Text>
-                  <Text style={[font.small, { color: t.textMuted }]}>{c.count}× gebucht</Text>
+              {/* Kennzahlen */}
+              <Card>
+                <View style={styles.kpis}>
+                  <Kpi label="Einnahmen" value={formatCents(totals.incomeCents)} color={t.income} onPress={openIncome} />
+                  <Kpi label="Ausgaben" value={formatCents(totals.expenseCents)} />
                 </View>
-                <Text style={[font.bodyStrong, { color: t.text, fontVariant: ['tabular-nums'] }]}>{formatCents(c.cents)}</Text>
-              </View>
-            ))}
-          </Card>
-        ) : null}
-
-        {/* Fixkosten */}
-        <Card>
-          <SectionTitle>Fixkosten & Abos</SectionTitle>
-          {recurring.length === 0 ? (
-            <Text style={[font.small, { color: t.textMuted }]}>
-              Noch keine wiederkehrenden Zahlungen erkannt (dafür braucht es mindestens 3 Monate Daten).
-            </Text>
-          ) : (
-            <>
-              <Text style={[font.title, { color: t.text }]}>
-                {formatCents(recurringTotal(recurring))}
-                <Text style={[font.body, { color: t.textMuted }]}> / Monat</Text>
-              </Text>
-              <Text style={[font.small, { color: t.textMuted, marginBottom: space.sm }]}>
-                {recurring.length} wiederkehrende Zahlungen
-              </Text>
-              {recurringShown.map((r) => (
-                <View key={r.name} style={styles.catRow}>
-                  <CategoryBadge category={r.categoryId ? categoryById.get(r.categoryId) : undefined} size={28} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[font.body, { color: t.text }]} numberOfLines={1}>
-                      {r.name}
-                    </Text>
-                    <Text style={[font.small, { color: t.textMuted }]}>zuletzt {formatDate(r.lastDate)}</Text>
-                  </View>
-                  <Text style={[font.bodyStrong, { color: t.text, fontVariant: ['tabular-nums'] }]}>{formatCents(r.monthlyCents)}</Text>
+                <Divider />
+                <View style={[styles.kpis, { paddingTop: space.md }]}>
+                  <Kpi label="Saldo" value={formatCents(totals.saldoCents, { sign: true })} color={totals.saldoCents >= 0 ? t.income : t.text} />
+                  <Kpi label="Sparquote" value={rate === null ? '–' : formatPercent(rate)} />
                 </View>
-              ))}
-              {recurring.length > 4 ? (
-                <Pressable onPress={() => setShowAllRecurring((v) => !v)} style={{ paddingTop: space.sm }}>
-                  <Text style={[font.smallStrong, { color: t.accent }]}>{showAllRecurring ? 'Weniger anzeigen' : `Alle ${recurring.length} anzeigen`}</Text>
-                </Pressable>
+              </Card>
+
+              {/* Ausgaben nach Kategorie */}
+              <Card>
+                <SectionTitle>Ausgaben nach Kategorie</SectionTitle>
+                {byCategory.length === 0 ? (
+                  <Text style={[font.small, { color: t.textMuted }]}>Keine Ausgaben in diesem Zeitraum.</Text>
+                ) : (
+                  <>
+                    <View style={{ alignItems: 'center', paddingVertical: space.md }}>
+                      <DonutChart
+                        values={pieValues}
+                        colors={pieColors}
+                        gapColor={t.surface}
+                        selectedIndex={selectedIndex >= 0 ? selectedIndex : null}
+                        onSelect={(i) => setSelectedCat(i === null ? null : byCategory[i]?.categoryId ?? null)}
+                        onGestureActive={setChartGesture}
+                        onPressCenter={() => (selectedShare ? openCategory(selectedShare.categoryId) : undefined)}
+                        onPressSelected={() => setSelectedCat(null)}
+                      >
+                        {selectedShare ? (
+                          <>
+                            <Text style={[font.caption, { color: t.textMuted, textAlign: 'center' }]} numberOfLines={1}>
+                              {catName(selectedShare.categoryId)}
+                            </Text>
+                            <Text style={[font.bodyStrong, { color: t.text }]}>{formatCentsShort(selectedShare.cents)}</Text>
+                            <Text style={[font.small, { color: t.textMuted }]}>{formatPercent(selectedShare.share)}</Text>
+                          </>
+                        ) : (
+                          <>
+                            <Text style={[font.caption, { color: t.textMuted }]}>Ausgaben</Text>
+                            <Text style={[font.bodyStrong, { color: t.text }]}>{formatCentsShort(totals.expenseCents)}</Text>
+                          </>
+                        )}
+                      </DonutChart>
+                    </View>
+                    {byCategory.map((c) => {
+                      const cat = categoryById.get(c.categoryId);
+                      const isSelected = c.categoryId === selectedCat;
+                      return (
+                        <Pressable
+                          key={c.categoryId}
+                          onPress={() => openCategory(c.categoryId)}
+                          style={({ pressed }) => [
+                            styles.catRow,
+                            styles.catRowSelectable,
+                            { opacity: pressed ? 0.6 : selectedCat && !isSelected ? 0.45 : 1 },
+                            isSelected && { backgroundColor: `${cat?.color ?? t.textFaint}22` },
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: isSelected }}
+                        >
+                          <View style={[styles.dot, { backgroundColor: cat?.color ?? t.textFaint }]} />
+                          <Text style={[isSelected ? font.bodyStrong : font.body, { color: t.text, flex: 1 }]} numberOfLines={1}>
+                            {catName(c.categoryId)}
+                          </Text>
+                          <Text style={[font.small, { color: t.textMuted, width: 48, textAlign: 'right' }]}>{formatPercent(c.share)}</Text>
+                          <Text style={[font.bodyStrong, { color: t.text, minWidth: 88, textAlign: 'right', fontVariant: ['tabular-nums'] }]}>
+                            {formatCents(c.cents)}
+                          </Text>
+                          <Icon name="chevron-forward" size={14} color={t.textFaint} />
+                        </Pressable>
+                      );
+                    })}
+                  </>
+                )}
+              </Card>
+
+              {/* Vergleich zum Durchschnitt */}
+              {deviations.length > 0 ? (
+                <Card>
+                  <SectionTitle>Im Vergleich zu deinem Ø</SectionTitle>
+                  {deviations.map((d) => {
+                    const cat = categoryById.get(d.categoryId);
+                    const up = d.deviation > 0;
+                    return (
+                      <Pressable
+                        key={d.categoryId}
+                        onPress={() => openCategory(d.categoryId)}
+                        style={({ pressed }) => [styles.catRow, { opacity: pressed ? 0.6 : 1 }]}
+                        accessibilityRole="button"
+                      >
+                        <CategoryBadge category={cat} size={28} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={[font.body, { color: t.text }]}>{cat?.name ?? 'Sonstiges'}</Text>
+                          <Text style={[font.small, { color: t.textMuted }]}>
+                            {formatCents(d.currentCents)} statt Ø {formatCents(d.averageCents)}
+                          </Text>
+                        </View>
+                        <Text style={[font.bodyStrong, { color: up ? t.warning : t.income }]}>
+                          {up ? '+' : '−'}
+                          {formatPercent(Math.abs(d.deviation))}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </Card>
               ) : null}
             </>
-          )}
-        </Card>
-
-        {/* Kontostand-Verlauf */}
-        {lineChart ? (
-          <Card>
-            <SectionTitle>Kontostand-Verlauf</SectionTitle>
-            {lineChart}
-            <View style={[styles.legend, { justifyContent: 'space-between' }]}>
-              <Text style={[font.small, { color: t.textFaint }]}>{formatDate(balance[0].date)}</Text>
-              <Text style={[font.small, { color: t.textFaint }]}>{formatDate(balance[balance.length - 1].date)}</Text>
-            </View>
-          </Card>
-        ) : null}
-
-        {/* Bargeld (in den Einstellungen ausblendbar) */}
-        {features.cash ? (
-          <Pressable
-            onPress={() => router.push('/cash')}
-            accessibilityRole="button"
-            accessibilityLabel="Bargeld-Bestand aufschlüsseln"
-            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-          >
-            <Card>
-              <HelpLabel
-                label="Bargeld-Bestand"
-                right={<Icon name="chevron-forward" size={16} color={t.textFaint} />}
-                help="Abhebungen und erhaltenes Bargeld minus Bar-Ausgaben und Einzahlungen. Zählt nicht zum Kontostand. Antippen für alle Buchungen dazu."
-                style={{ marginBottom: space.sm }}
-              />
-              <Text style={[font.title, { color: cashBalanceCents < 0 ? t.warning : t.text }]}>{formatCents(cashBalanceCents)}</Text>
-              {cashBalanceCents < 0 ? (
-                <View style={[styles.warning, { backgroundColor: t.warningBg }]}>
-                  <Icon name="alert-circle-outline" size={18} color={t.warning} />
-                  <Text style={[font.small, { color: t.warning, flex: 1 }]}>
-                    Der Bestand ist negativ. Wahrscheinlich fehlt eine Abhebung oder erhaltenes Bargeld.
-                  </Text>
+          }
+          right={
+            <>
+              {/* Einnahmen vs. Ausgaben */}
+              <Card>
+                <SectionTitle
+                  right={
+                    <View style={{ flexDirection: 'row', gap: space.sm }}>
+                      {([6, 12] as const).map((n) => (
+                        <Pressable key={n} onPress={() => setBarMonths(n)} hitSlop={6}>
+                          <Text style={[font.smallStrong, { color: barMonths === n ? t.text : t.textFaint }]}>{n} M</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  }
+                >
+                  Einnahmen vs. Ausgaben
+                </SectionTitle>
+                {barChart}
+                <View style={styles.legend}>
+                  <Legend color={t.income} label="Einnahmen" />
+                  <Legend color={t.dark ? '#5B6270' : '#C7CCD4'} label="Ausgaben" />
                 </View>
-            ) : null}
-          </Card>
-        </Pressable>
-        ) : null}
+              </Card>
+
+              {/* Top-Empfänger */}
+              {top.length > 0 ? (
+                <Card>
+                  <SectionTitle>Top 5 Empfänger</SectionTitle>
+                  {top.map((c, i) => (
+                    <View key={c.name} style={styles.catRow}>
+                      <Text style={[font.smallStrong, { color: t.textFaint, width: 16 }]}>{i + 1}</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[font.body, { color: t.text }]} numberOfLines={1}>
+                          {c.name}
+                        </Text>
+                        <Text style={[font.small, { color: t.textMuted }]}>{c.count}× gebucht</Text>
+                      </View>
+                      <Text style={[font.bodyStrong, { color: t.text, fontVariant: ['tabular-nums'] }]}>{formatCents(c.cents)}</Text>
+                    </View>
+                  ))}
+                </Card>
+              ) : null}
+
+              {/* Fixkosten */}
+              <Card>
+                <SectionTitle>Fixkosten & Abos</SectionTitle>
+                {recurring.length === 0 ? (
+                  <Text style={[font.small, { color: t.textMuted }]}>
+                    Noch keine wiederkehrenden Zahlungen erkannt (dafür braucht es mindestens 3 Monate Daten).
+                  </Text>
+                ) : (
+                  <>
+                    <Text style={[font.title, { color: t.text }]}>
+                      {formatCents(recurringTotal(recurring))}
+                      <Text style={[font.body, { color: t.textMuted }]}> / Monat</Text>
+                    </Text>
+                    <Text style={[font.small, { color: t.textMuted, marginBottom: space.sm }]}>
+                      {recurring.length} wiederkehrende Zahlungen
+                    </Text>
+                    {recurringShown.map((r) => (
+                      <View key={r.name} style={styles.catRow}>
+                        <CategoryBadge category={r.categoryId ? categoryById.get(r.categoryId) : undefined} size={28} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={[font.body, { color: t.text }]} numberOfLines={1}>
+                            {r.name}
+                          </Text>
+                          <Text style={[font.small, { color: t.textMuted }]}>zuletzt {formatDate(r.lastDate)}</Text>
+                        </View>
+                        <Text style={[font.bodyStrong, { color: t.text, fontVariant: ['tabular-nums'] }]}>{formatCents(r.monthlyCents)}</Text>
+                      </View>
+                    ))}
+                    {recurring.length > 4 ? (
+                      <Pressable onPress={() => setShowAllRecurring((v) => !v)} style={{ paddingTop: space.sm }}>
+                        <Text style={[font.smallStrong, { color: t.accent }]}>{showAllRecurring ? 'Weniger anzeigen' : `Alle ${recurring.length} anzeigen`}</Text>
+                      </Pressable>
+                    ) : null}
+                  </>
+                )}
+              </Card>
+
+              {/* Kontostand-Verlauf */}
+              {lineChart ? (
+                <Card>
+                  <SectionTitle>Kontostand-Verlauf</SectionTitle>
+                  {lineChart}
+                  <View style={[styles.legend, { justifyContent: 'space-between' }]}>
+                    <Text style={[font.small, { color: t.textFaint }]}>{formatDate(balance[0].date)}</Text>
+                    <Text style={[font.small, { color: t.textFaint }]}>{formatDate(balance[balance.length - 1].date)}</Text>
+                  </View>
+                </Card>
+              ) : null}
+
+              {/* Bargeld (in den Einstellungen ausblendbar) */}
+              {features.cash ? (
+                <Pressable
+                  onPress={() => router.push('/cash')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Bargeld-Bestand aufschlüsseln"
+                  style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+                >
+                  <Card>
+                    <HelpLabel
+                      label="Bargeld-Bestand"
+                      right={<Icon name="chevron-forward" size={16} color={t.textFaint} />}
+                      help="Abhebungen und erhaltenes Bargeld minus Bar-Ausgaben und Einzahlungen. Zählt nicht zum Kontostand. Antippen für alle Buchungen dazu."
+                      style={{ marginBottom: space.sm }}
+                    />
+                    <Text style={[font.title, { color: cashBalanceCents < 0 ? t.warning : t.text }]}>{formatCents(cashBalanceCents)}</Text>
+                    {cashBalanceCents < 0 ? (
+                      <View style={[styles.warning, { backgroundColor: t.warningBg }]}>
+                        <Icon name="alert-circle-outline" size={18} color={t.warning} />
+                        <Text style={[font.small, { color: t.warning, flex: 1 }]}>
+                          Der Bestand ist negativ. Wahrscheinlich fehlt eine Abhebung oder erhaltenes Bargeld.
+                        </Text>
+                      </View>
+                  ) : null}
+                </Card>
+              </Pressable>
+              ) : null}
+            </>
+          }
+        />
 
         <Text style={[font.small, { color: t.textFaint, textAlign: 'center' }]}>
           Umbuchungen und Bargeld-Abhebungen sind ausgeblendet. Bar-Ausgaben zählen in ihrer Kategorie.
@@ -508,6 +520,8 @@ function Legend({ color, label }: { color: string; label: string }) {
 
 const styles = StyleSheet.create({
   periodRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  // Auf breiten Bildschirmen bleibt die Monatsauswahl kompakt in der Mitte
+  header: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   segment: { flexDirection: 'row', borderRadius: radius.md, padding: 3 },
   segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: radius.sm },
   kpis: { flexDirection: 'row', gap: space.lg },

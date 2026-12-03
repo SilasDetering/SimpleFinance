@@ -10,6 +10,7 @@ import { CategoryPicker } from '@/ui/CategoryPicker';
 import { Button, CategoryBadge, Icon } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
 import { font, radius, space, useTheme } from '@/ui/theme';
+import { readable } from '@/ui/layout';
 
 /** Manuelle Bargeld-Buchung: Bar-Ausgabe oder Bargeld erhalten. */
 export default function CashEntryScreen() {
@@ -76,7 +77,7 @@ export default function CashEntryScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: existing ? 'Bargeld-Buchung' : kind === 'expense' ? 'Bar-Ausgabe' : 'Bargeld erhalten' }} />
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.xl }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.xl }]} keyboardShouldPersistTaps="handled">
         <View style={[styles.segment, { backgroundColor: t.surface }]}>
           {(['expense', 'income'] as const).map((k) => (
             <Pressable

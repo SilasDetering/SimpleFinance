@@ -8,6 +8,7 @@ import { BudgetKindSegment } from '@/ui/BudgetKindSegment';
 import { Card, CategoryBadge, Divider } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
 import { font, space, useTheme } from '@/ui/theme';
+import { readable } from '@/ui/layout';
 
 /** Alle Kategorien auf einen Blick als fix, variabel oder Sparen einteilen. */
 export default function BudgetCategoriesScreen() {
@@ -26,7 +27,7 @@ export default function BudgetCategoriesScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
+    <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.lg, paddingBottom: space.xxl }]}>
       <Text style={[font.small, { color: t.textMuted }]}>
         Fix: fällt jeden Monat an (Miete, Lebensmittel, Abos). Variabel: Sonderausgaben, die aus dem freien Budget
         bezahlt werden. Sparen: Geld, das zur Seite geht (z. B. ETF-Sparplan).

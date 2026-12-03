@@ -8,6 +8,7 @@ import { Button, Divider, Icon } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
 import { displayTitle } from '@/ui/TransactionRow';
 import { font, radius, space, useTheme } from '@/ui/theme';
+import { readable } from '@/ui/layout';
 
 const KINDS: { kind: CashMovementKind; label: string; hint: string; sign: '+' | '−' }[] = [
   { kind: 'withdrawal', label: 'Abhebungen', hint: 'Bank-Buchungen in „Bargeld“, z. B. Geldautomat', sign: '+' },
@@ -109,7 +110,7 @@ export default function CashScreen() {
     <FlatList
       data={b.movements}
       keyExtractor={(m) => m.entry.id}
-      contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
+      contentContainerStyle={[readable, { paddingHorizontal: space.lg, paddingBottom: space.xxl }]}
       ListHeaderComponent={header}
       ItemSeparatorComponent={Divider}
       ListEmptyComponent={

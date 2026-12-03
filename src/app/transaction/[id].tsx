@@ -14,6 +14,7 @@ import { displayTitle } from '@/ui/TransactionRow';
 import { font, radius, space, useTheme } from '@/ui/theme';
 import { useCategoryChange } from '@/ui/useCategoryChange';
 import { useDeleteTransaction } from '@/ui/useDeleteTransaction';
+import { readable } from '@/ui/layout';
 
 export default function TransactionDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -83,7 +84,7 @@ export default function TransactionDetail() {
             : undefined,
         }}
       />
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.xl }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.xl }]} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', gap: space.sm, paddingTop: space.md }}>
           <CategoryBadge category={category} size={56} />
           <Text style={[font.h2, { color: t.text, textAlign: 'center' }]}>{displayTitle(tx)}</Text>
