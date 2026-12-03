@@ -4,6 +4,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { formatCents } from '@/domain/money';
 import type { Category } from '@/domain/types';
+import { useLayout } from './layout';
 import { font, radius, space, useTheme } from './theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -214,6 +215,28 @@ export function ListRow({
       {right}
       {onPress && chevron ? <Icon name="chevron-forward" size={16} color={t.textFaint} /> : null}
     </Pressable>
+  );
+}
+
+/**
+ * Zwei Spalten auf breiten Bildschirmen (iPad), sonst untereinander in derselben Reihenfolge
+ * (erst links, dann rechts). Der Abstand entspricht dem `gap` der umgebenden Seite.
+ */
+export function Columns({ left, right, gap = space.lg }: { left: React.ReactNode; right: React.ReactNode; gap?: number }) {
+  const { twoColumns } = useLayout();
+  if (!twoColumns) {
+    return (
+      <>
+        {left}
+        {right}
+      </>
+    );
+  }
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap }}>
+      <View style={{ flex: 1, minWidth: 0, gap }}>{left}</View>
+      <View style={{ flex: 1, minWidth: 0, gap }}>{right}</View>
+    </View>
   );
 }
 

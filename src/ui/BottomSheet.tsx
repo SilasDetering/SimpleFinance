@@ -89,6 +89,10 @@ export function BottomSheet({
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
+    // Auf dem iPad nicht über die ganze Breite, sondern als schmales Blatt in der Mitte
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     borderTopLeftRadius: radius.lg + 4,
     borderTopRightRadius: radius.lg + 4,
     paddingHorizontal: space.lg,

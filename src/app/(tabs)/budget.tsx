@@ -9,8 +9,9 @@ import { formatCents, formatPercent } from '@/domain/money';
 import { CATEGORY_OTHER } from '@/domain/types';
 import { setBudgetStartMonth, setCategoryBudgetKind } from '@/db/repo';
 import { BottomSheet } from '@/ui/BottomSheet';
-import { Card, CategoryBadge, Divider, Icon, SectionTitle } from '@/ui/components';
+import { Card, CategoryBadge, Columns, Divider, Icon, SectionTitle } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
+import { useLayout, wide } from '@/ui/layout';
 import { font, radius, space, useTheme } from '@/ui/theme';
 
 /** Monatsbudget: regelmäßige Einnahmen − Fixkosten − Sparen = frei für Sonderausgaben. */
@@ -25,6 +26,7 @@ export default function BudgetScreen() {
   );
   const [showIncome, setShowIncome] = useState(false);
   const [showStart, setShowStart] = useState(false);
+  const { twoColumns } = useLayout();
 
   if (transactions.length === 0) {
     return (
@@ -70,164 +72,190 @@ export default function BudgetScreen() {
   // Auswahl: laufender Monat und die 23 davor, neueste zuerst
   const startOptions = Array.from({ length: 24 }, (_, i) => addMonths(monthKey(today), -i));
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl, gap: space.lg }}>
-        {/* Frei verfügbar + Fortschritt im laufenden Monat */}
-        <Card>
-          <Text style={[font.small, { color: t.textMuted }]}>Frei verfügbar pro Monat</Text>
-          <Text style={[font.hero, { color: b.freeCents < 0 ? t.warning : t.text, fontVariant: ['tabular-nums'] }]}>
-            {formatCents(b.freeCents)}
-          </Text>
-          <Text style={[font.small, { color: t.textMuted }]}>für Sonderausgaben wie Shopping, Restaurant oder Freizeit</Text>
+  // Frei verfügbar + Fortschritt im laufenden Monat
+  const summary = (
+    <Card>
+      <Text style={[font.small, { color: t.textMuted }]}>Frei verfügbar pro Monat</Text>
+      <Text style={[font.hero, { color: b.freeCents < 0 ? t.warning : t.text, fontVariant: ['tabular-nums'] }]}>
+        {formatCents(b.freeCents)}
+      </Text>
+      <Text style={[font.small, { color: t.textMuted }]}>für Sonderausgaben wie Shopping, Restaurant oder Freizeit</Text>
 
-          {b.freeCents > 0 ? (
-            <View style={{ marginTop: space.lg, gap: space.sm }}>
-              <View style={styles.between}>
-                <Text style={[font.smallStrong, { color: t.text }]}>{formatMonth(b.currentMonth)}</Text>
-                <Text style={[font.small, { color: t.textMuted }]}>
-                  {formatCents(b.variableSpentCents)} ausgegeben
-                </Text>
-              </View>
-              <View style={[styles.track, { backgroundColor: t.surfaceAlt }]}>
-                <View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: over ? t.warning : t.text }]} />
-              </View>
-              <Text style={[font.small, { color: over ? t.warning : t.textMuted }]}>
-                {over
-                  ? `${formatCents(-left)} über dem Budget`
-                  : b.daysLeft
-                    ? `Noch ${formatCents(left)} frei · etwa ${formatCents(Math.floor(left / b.daysLeft))} pro Tag`
-                    : `${formatCents(left)} übrig geblieben`}
-              </Text>
-            </View>
-          ) : null}
-        </Card>
-
-        {/* Zusammensetzung */}
-        <Card>
-          <SectionTitle>So setzt es sich zusammen</SectionTitle>
-          <Pressable
-            onPress={() => setShowIncome((v) => !v)}
-            disabled={b.incomeSources.length === 0}
-            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-            accessibilityRole="button"
-          >
-            <Text style={[font.bodyStrong, { color: t.text, flex: 1 }]}>Regelmäßige Einnahmen</Text>
-            <Text style={[font.bodyStrong, styles.amount, { color: t.income }]}>{formatCents(b.incomeCents, { sign: true })}</Text>
-            {b.incomeSources.length > 0 ? (
-              <Icon name={showIncome ? 'chevron-up' : 'chevron-down'} size={14} color={t.textFaint} />
-            ) : null}
-          </Pressable>
-          {b.incomeSources.length === 0 ? (
-            <Text style={[font.small, { color: t.textMuted, paddingBottom: space.sm }]}>
-              Noch kein regelmäßiges Einkommen erkannt. Dafür muss ein Absender in mindestens zwei Drittel der Monate
-              überweisen und in einer Einnahme-Kategorie landen.
+      {b.freeCents > 0 ? (
+        <View style={{ marginTop: space.lg, gap: space.sm }}>
+          <View style={styles.between}>
+            <Text style={[font.smallStrong, { color: t.text }]}>{formatMonth(b.currentMonth)}</Text>
+            <Text style={[font.small, { color: t.textMuted }]}>
+              {formatCents(b.variableSpentCents)} ausgegeben
             </Text>
-          ) : showIncome ? (
-            b.incomeSources.map((s) => (
-              <View key={s.name} style={[styles.row, styles.sub]}>
-                <Text style={[font.body, { color: t.text, flex: 1 }]} numberOfLines={1}>
+          </View>
+          <View style={[styles.track, { backgroundColor: t.surfaceAlt }]}>
+            <View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: over ? t.warning : t.text }]} />
+          </View>
+          <Text style={[font.small, { color: over ? t.warning : t.textMuted }]}>
+            {over
+              ? `${formatCents(-left)} über dem Budget`
+              : b.daysLeft
+                ? `Noch ${formatCents(left)} frei · etwa ${formatCents(Math.floor(left / b.daysLeft))} pro Tag`
+                : `${formatCents(left)} übrig geblieben`}
+          </Text>
+        </View>
+      ) : null}
+    </Card>
+  );
+
+  const composition = (
+    <Card>
+      <SectionTitle>So setzt es sich zusammen</SectionTitle>
+      <Pressable
+        onPress={() => setShowIncome((v) => !v)}
+        disabled={b.incomeSources.length === 0}
+        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        accessibilityRole="button"
+      >
+        <Text style={[font.bodyStrong, { color: t.text, flex: 1 }]}>Regelmäßige Einnahmen</Text>
+        <Text style={[font.bodyStrong, styles.amount, { color: t.income }]}>{formatCents(b.incomeCents, { sign: true })}</Text>
+        {b.incomeSources.length > 0 ? (
+          <Icon name={showIncome ? 'chevron-up' : 'chevron-down'} size={14} color={t.textFaint} />
+        ) : null}
+      </Pressable>
+      {b.incomeSources.length === 0 ? (
+        <Text style={[font.small, { color: t.textMuted, paddingBottom: space.sm }]}>
+          Noch kein regelmäßiges Einkommen erkannt. Dafür muss ein Absender in mindestens zwei Drittel der Monate
+          überweisen und in einer Einnahme-Kategorie landen.
+        </Text>
+      ) : showIncome ? (
+        b.incomeSources.map((s) => (
+          <View key={s.name} style={[styles.row, styles.sub]}>
+            <Text style={[font.body, { color: t.text, flex: 1 }]} numberOfLines={1}>
+              {s.name}
+            </Text>
+            <Text style={[font.small, { color: t.textMuted }]}>{s.months}×</Text>
+            <Text style={[font.body, styles.amount, { color: t.text }]}>{formatCents(s.monthlyCents)}</Text>
+          </View>
+        ))
+      ) : null}
+
+      <Divider />
+      <Group title="Fixkosten" total={b.fixedCents} items={b.fixed} catName={catName} />
+      <Divider />
+      <Group title="Sparen" total={b.savingCents} items={b.saving} catName={catName} />
+      <Divider />
+
+      <View style={[styles.row, { paddingTop: space.md }]}>
+        <Text style={[font.bodyStrong, { color: t.text, flex: 1 }]}>Frei verfügbar</Text>
+        <Text style={[font.bodyStrong, styles.amount, { color: t.text }]}>{formatCents(b.freeCents)}</Text>
+      </View>
+      <View style={styles.between}>
+        <Text style={[font.small, { color: t.textMuted }]}>
+          Sparquote {b.savingsRate === null ? '–' : formatPercent(b.savingsRate)}
+        </Text>
+        <Text style={[font.small, { color: t.textMuted }]}>Ø Sonderausgaben {formatCents(b.variableTypicalCents)}</Text>
+      </View>
+    </Card>
+  );
+
+  const actions = (
+    <>
+      {/* Vorschläge: wiederkehrend, aber als variabel eingeteilt */}
+      {b.suggestions.length > 0 ? (
+        <Card>
+          <SectionTitle>Sieht nach Fixkosten aus</SectionTitle>
+          {b.suggestions.slice(0, 3).map((s) => (
+            <View key={s.name} style={styles.row}>
+              <CategoryBadge category={s.categoryId ? categoryById.get(s.categoryId) : undefined} size={28} />
+              <View style={{ flex: 1 }}>
+                <Text style={[font.body, { color: t.text }]} numberOfLines={1}>
                   {s.name}
                 </Text>
-                <Text style={[font.small, { color: t.textMuted }]}>{s.months}×</Text>
-                <Text style={[font.body, styles.amount, { color: t.text }]}>{formatCents(s.monthlyCents)}</Text>
+                <Text style={[font.small, { color: t.textMuted }]} numberOfLines={1}>
+                  {formatCents(s.monthlyCents)} monatlich · {catName(s.categoryId!)}
+                </Text>
               </View>
-            ))
-          ) : null}
-
-          <Divider />
-          <Group title="Fixkosten" total={b.fixedCents} items={b.fixed} catName={catName} />
-          <Divider />
-          <Group title="Sparen" total={b.savingCents} items={b.saving} catName={catName} />
-          <Divider />
-
-          <View style={[styles.row, { paddingTop: space.md }]}>
-            <Text style={[font.bodyStrong, { color: t.text, flex: 1 }]}>Frei verfügbar</Text>
-            <Text style={[font.bodyStrong, styles.amount, { color: t.text }]}>{formatCents(b.freeCents)}</Text>
-          </View>
-          <View style={styles.between}>
-            <Text style={[font.small, { color: t.textMuted }]}>
-              Sparquote {b.savingsRate === null ? '–' : formatPercent(b.savingsRate)}
-            </Text>
-            <Text style={[font.small, { color: t.textMuted }]}>Ø Sonderausgaben {formatCents(b.variableTypicalCents)}</Text>
-          </View>
+              <Pressable
+                onPress={() => markFixed(s.categoryId!)}
+                style={({ pressed }) => [styles.pill, { borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel={`${catName(s.categoryId!)} als fix einteilen`}
+              >
+                <Text style={[font.smallStrong, { color: t.text }]}>Kategorie fix</Text>
+              </Pressable>
+            </View>
+          ))}
+          <Text style={[font.small, { color: t.textFaint, marginTop: space.xs }]}>
+            Gehört nur die Zahlung zu den Fixkosten, gib ihr besser eine eigene fixe Kategorie (z. B. Abos & Verträge).
+          </Text>
         </Card>
+      ) : null}
 
-        {/* Vorschläge: wiederkehrend, aber als variabel eingeteilt */}
-        {b.suggestions.length > 0 ? (
-          <Card>
-            <SectionTitle>Sieht nach Fixkosten aus</SectionTitle>
-            {b.suggestions.slice(0, 3).map((s) => (
-              <View key={s.name} style={styles.row}>
-                <CategoryBadge category={s.categoryId ? categoryById.get(s.categoryId) : undefined} size={28} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[font.body, { color: t.text }]} numberOfLines={1}>
-                    {s.name}
-                  </Text>
-                  <Text style={[font.small, { color: t.textMuted }]} numberOfLines={1}>
-                    {formatCents(s.monthlyCents)} monatlich · {catName(s.categoryId!)}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => markFixed(s.categoryId!)}
-                  style={({ pressed }) => [styles.pill, { borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${catName(s.categoryId!)} als fix einteilen`}
-                >
-                  <Text style={[font.smallStrong, { color: t.text }]}>Kategorie fix</Text>
-                </Pressable>
-              </View>
-            ))}
-            <Text style={[font.small, { color: t.textFaint, marginTop: space.xs }]}>
-              Gehört nur die Zahlung zu den Fixkosten, gib ihr besser eine eigene fixe Kategorie (z. B. Abos & Verträge).
+      {openReimbursements.length > 0 ? (
+        <Pressable
+          onPress={() => router.push('/reimbursements')}
+          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+          accessibilityRole="button"
+        >
+          <Card style={styles.link}>
+            <Icon name="return-down-back-outline" size={18} color={t.text} />
+            <View style={{ flex: 1 }}>
+              <Text style={[font.body, { color: t.text }]}>Offene Erstattungen</Text>
+              <Text style={[font.small, { color: t.textMuted }]}>Nicht im Budget eingerechnet</Text>
+            </View>
+            <Text style={[font.bodyStrong, { color: t.text, fontVariant: ['tabular-nums'] }]}>
+              {formatCents(openReimbursements.reduce((s, r) => s + r.openCents, 0))}
             </Text>
-          </Card>
-        ) : null}
-
-        {openReimbursements.length > 0 ? (
-          <Pressable
-            onPress={() => router.push('/reimbursements')}
-            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-            accessibilityRole="button"
-          >
-            <Card style={styles.link}>
-              <Icon name="return-down-back-outline" size={18} color={t.text} />
-              <View style={{ flex: 1 }}>
-                <Text style={[font.body, { color: t.text }]}>Offene Erstattungen</Text>
-                <Text style={[font.small, { color: t.textMuted }]}>Nicht im Budget eingerechnet</Text>
-              </View>
-              <Text style={[font.bodyStrong, { color: t.text, fontVariant: ['tabular-nums'] }]}>
-                {formatCents(openReimbursements.reduce((s, r) => s + r.openCents, 0))}
-              </Text>
-              <Icon name="chevron-forward" size={16} color={t.textFaint} />
-            </Card>
-          </Pressable>
-        ) : null}
-
-        <Pressable
-          onPress={() => router.push('/budget-categories')}
-          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-          accessibilityRole="button"
-        >
-          <Card style={styles.link}>
-            <Icon name="options-outline" size={18} color={t.text} />
-            <Text style={[font.body, { color: t.text, flex: 1 }]}>Kategorien einteilen</Text>
             <Icon name="chevron-forward" size={16} color={t.textFaint} />
           </Card>
         </Pressable>
+      ) : null}
 
-        <Pressable
-          onPress={() => setShowStart(true)}
-          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-          accessibilityRole="button"
-        >
-          <Card style={styles.link}>
-            <Icon name="refresh-outline" size={18} color={t.text} />
-            <Text style={[font.body, { color: t.text, flex: 1 }]}>Neustart ab</Text>
-            <Text style={[font.body, { color: t.textMuted }]}>{b.startMonth ? formatMonth(b.startMonth) : 'Aus'}</Text>
-            <Icon name="chevron-forward" size={16} color={t.textFaint} />
-          </Card>
-        </Pressable>
+      <Pressable
+        onPress={() => router.push('/budget-categories')}
+        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+        accessibilityRole="button"
+      >
+        <Card style={styles.link}>
+          <Icon name="options-outline" size={18} color={t.text} />
+          <Text style={[font.body, { color: t.text, flex: 1 }]}>Kategorien einteilen</Text>
+          <Icon name="chevron-forward" size={16} color={t.textFaint} />
+        </Card>
+      </Pressable>
+
+      <Pressable
+        onPress={() => setShowStart(true)}
+        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+        accessibilityRole="button"
+      >
+        <Card style={styles.link}>
+          <Icon name="refresh-outline" size={18} color={t.text} />
+          <Text style={[font.body, { color: t.text, flex: 1 }]}>Neustart ab</Text>
+          <Text style={[font.body, { color: t.textMuted }]}>{b.startMonth ? formatMonth(b.startMonth) : 'Aus'}</Text>
+          <Icon name="chevron-forward" size={16} color={t.textFaint} />
+        </Card>
+      </Pressable>
+    </>
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top']}>
+      <ScrollView contentContainerStyle={[wide, { padding: space.lg, paddingBottom: space.xxl, gap: space.lg }]}>
+        {/* iPad: links Budget und Aktionen, rechts die Zusammensetzung; sonst untereinander */}
+        {twoColumns ? (
+          <Columns
+            left={
+              <>
+                {summary}
+                {actions}
+              </>
+            }
+            right={composition}
+          />
+        ) : (
+          <>
+            {summary}
+            {composition}
+            {actions}
+          </>
+        )}
 
         <Text style={[font.small, { color: t.textFaint, textAlign: 'center' }]}>
           {b.startMonth ? `Neustart ab ${formatMonth(b.startMonth)}, ältere Monate zählen nicht. ` : ''}
