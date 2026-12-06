@@ -51,3 +51,13 @@ export async function pickTextFile(types: string[]): Promise<{ name: string; tex
   if (!asset) return null;
   return { name: asset.name ?? 'backup.json', text: decodeText(await readBytes(asset.uri)).text };
 }
+
+/** Löscht die Kopie, die iOS beim Teilen im Inbox-Ordner der App ablegt. Fehler werden ignoriert. */
+export function removeInboxCopy(uri: string) {
+  if (Platform.OS === 'web' || !/\/Inbox\//.test(uri)) return;
+  try {
+    new File(uri).delete();
+  } catch {
+    // egal, iOS räumt den Ordner notfalls selbst auf
+  }
+}
