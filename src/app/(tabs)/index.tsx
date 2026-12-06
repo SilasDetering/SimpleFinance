@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { incomeExpense } from '@/domain/cash';
@@ -18,12 +18,14 @@ import {
 import { CsvFormatError } from '@/domain/ingCsv';
 import { formatCents } from '@/domain/money';
 import { ACCOUNT_CASH, ACCOUNT_GIRO, type Transaction } from '@/domain/types';
+import type { ImportSummary } from '@/db/repo';
 import { BottomSheet } from '@/ui/BottomSheet';
 import { CategoryPicker } from '@/ui/CategoryPicker';
 import { Button, Divider, Icon, ListRow } from '@/ui/components';
 import { useData } from '@/ui/DataProvider';
 import { FilterSheet, KIND_LABEL, presetLabel } from '@/ui/FilterSheet';
-import { pickAndImportCsv } from '@/ui/importCsv';
+import { importCsvFromUri, pickAndImportCsv, removeInboxCopy } from '@/ui/importCsv';
+import { subscribeIncomingFile, takeIncomingFile } from '@/ui/incomingFile';
 import { TransactionRow } from '@/ui/TransactionRow';
 import { font, radius, space, useTheme } from '@/ui/theme';
 import { useCategoryChange } from '@/ui/useCategoryChange';
@@ -126,13 +128,13 @@ export default function HistoryScreen() {
     .filter(Boolean)
     .join(' · ');
 
-  const runImport = useCallback(async () => {
-    if (importBusy.current) return;
+  const runImportFrom = useCallback(async (source: () => Promise<ImportSummary | null>) => {
+    if (importBusy.current) return false;
     importBusy.current = true;
     setMenuOpen(false);
     setImporting(true);
     try {
-      const summary = await pickAndImportCsv(db);
+      const summary = await source();
       if (!summary) return;
       await reload();
       const lines = [
@@ -161,7 +163,29 @@ export default function HistoryScreen() {
       importBusy.current = false;
       setImporting(false);
     }
-  }, [db, reload]);
+    return true;
+  }, [reload]);
+
+  const runImport = useCallback(() => runImportFrom(() => pickAndImportCsv(db)), [db, runImportFrom]);
+
+  // CSV, die über das Teilen-Menü / „Öffnen mit SimpleFinance“ kam, direkt importieren
+  useEffect(() => {
+    if (loading) return;
+    const handle = () => {
+      if (importBusy.current) return;
+      const file = takeIncomingFile();
+      if (!file) return;
+      runImportFrom(async () => {
+        try {
+          return await importCsvFromUri(db, file.uri, file.name);
+        } finally {
+          removeInboxCopy(file.uri);
+        }
+      });
+    };
+    handle();
+    return subscribeIncomingFile(handle);
+  }, [loading, db, runImportFrom]);
 
   const openCashEntry = (kind: 'expense' | 'income') => {
     setMenuOpen(false);

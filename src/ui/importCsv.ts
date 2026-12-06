@@ -19,14 +19,27 @@ export async function pickAndImportCsv(db: SQLiteDatabase): Promise<ImportSummar
   });
   if (result.canceled || !result.assets?.length) return null;
   const asset = result.assets[0];
+  return importCsvFromUri(db, asset.uri, asset.name ?? null);
+}
+
+/** Liest eine ING-CSV von einer lokalen Datei-URL (z. B. aus dem Teilen-Menü) und importiert sie. */
+export async function importCsvFromUri(db: SQLiteDatabase, uri: string, name: string | null): Promise<ImportSummary> {
   // Im Browser (nur für Entwicklung) gibt es kein expo-file-system, dort per fetch lesen
   const bytes =
-    Platform.OS === 'web'
-      ? new Uint8Array(await (await fetch(asset.uri)).arrayBuffer())
-      : await new File(asset.uri).bytes();
+    Platform.OS === 'web' ? new Uint8Array(await (await fetch(uri)).arrayBuffer()) : await new File(uri).bytes();
   const { text } = decodeText(bytes);
   const parsed = parseIngCsv(text);
-  return importParsedCsv(db, ACCOUNT_GIRO, asset.name ?? null, parsed);
+  return importParsedCsv(db, ACCOUNT_GIRO, name, parsed);
+}
+
+/** Löscht die Kopie, die iOS beim Teilen im Inbox-Ordner der App ablegt. Fehler werden ignoriert. */
+export function removeInboxCopy(uri: string) {
+  if (Platform.OS === 'web' || !/\/Inbox\//.test(uri)) return;
+  try {
+    new File(uri).delete();
+  } catch {
+    // egal, iOS räumt den Ordner notfalls selbst auf
+  }
 }
 
 /** Datei wählen und als Text lesen (für das JSON-Backup). null bei Abbruch. */
