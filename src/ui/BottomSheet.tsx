@@ -22,6 +22,25 @@ export function useAnySheetOpen(): boolean {
   return useSyncExternalStore(subscribe, () => sheets.open > 0);
 }
 
+/**
+ * Wartet, bis kein Bottom Sheet mehr offen ist oder zuklappt. iOS zeigt einen System-Dialog
+ * (z. B. die Dateiauswahl) nicht, solange ein Modal noch animiert, und dessen Promise kommt
+ * dann nie zurück. Darum vor solchen Dialogen hierauf warten.
+ */
+export function waitForSheetsClosed(): Promise<void> {
+  // Kurze Pause nach onDismiss, bis iOS die Darstellung wirklich freigegeben hat
+  const settle = () => new Promise<void>((r) => setTimeout(r, Platform.OS === 'ios' ? 150 : 0));
+  if (sheets.open === 0) return settle();
+  return new Promise((resolve) => {
+    const check = () => {
+      if (sheets.open > 0) return;
+      sheets.listeners.delete(check);
+      settle().then(resolve);
+    };
+    sheets.listeners.add(check);
+  });
+}
+
 /** Schlichtes Bottom Sheet ohne Zusatz-Bibliothek (läuft in Expo Go). */
 export function BottomSheet({
   visible,
