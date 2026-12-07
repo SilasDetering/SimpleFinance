@@ -12,6 +12,8 @@ import { Button, CategoryBadge, Divider, HelpLabel, Icon } from '@/ui/components
 import { useData } from '@/ui/DataProvider';
 import { displayTitle } from '@/ui/TransactionRow';
 import { font, radius, space, useTheme } from '@/ui/theme';
+import { useAnySheetOpen } from '@/ui/BottomSheet';
+import { useRulePromptBusy } from '@/ui/RulePrompt';
 import { useCategoryChange } from '@/ui/useCategoryChange';
 import { useDeleteTransaction } from '@/ui/useDeleteTransaction';
 import { readable } from '@/ui/layout';
@@ -27,6 +29,13 @@ export default function TransactionDetail() {
   const [note, setNote] = useState(tx?.note ?? '');
   const [alias, setAlias] = useState(tx?.alias ?? '');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const sheetOpen = useAnySheetOpen();
+  const rulePromptBusy = useRulePromptBusy();
+  // Solange ein Sheet offen ist, zuklappt oder die Regel-Nachfrage noch kommt, nicht per Wischen
+  // schließen lassen. Sonst erscheint ein iOS-Modal während des Zuklappens, bleibt unsichtbar
+  // liegen und die Übersicht reagiert danach nicht mehr.
+  const lockDismiss = pickerOpen || changing || sheetOpen || rulePromptBusy;
 
   useEffect(() => {
     setNote(tx?.note ?? '');
@@ -72,6 +81,7 @@ export default function TransactionDetail() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen
         options={{
+          gestureEnabled: !lockDismiss,
           headerRight: isCash
             ? () => (
                 <Pressable
@@ -180,7 +190,14 @@ export default function TransactionDetail() {
         categories={categories}
         selectedId={tx.categoryId}
         excludeCash={isCash}
-        onSelect={(c) => changeCategory(tx, c)}
+        onSelect={async (c) => {
+          setChanging(true);
+          try {
+            await changeCategory(tx, c);
+          } finally {
+            setChanging(false);
+          }
+        }}
       />
     </KeyboardAvoidingView>
   );
