@@ -15,8 +15,15 @@ import { font, radius, space, useTheme } from './theme';
  * Eine Live-Vorschau zeigt, wie viele weitere Buchungen die Regel treffen würde.
  */
 
-type AskRule = (tx: Transaction, category: Category) => void;
+/**
+ * `isActive` meldet, ob der fragende Bildschirm noch da ist. Wurde er inzwischen geschlossen
+ * (z. B. Buchung per Wischen zugemacht), entfällt die Nachfrage: Ein iOS-Modal, das während
+ * des Zuklappens eines Bildschirms erscheint, bleibt sonst unsichtbar liegen und blockiert die App.
+ */
+type AskRule = (tx: Transaction, category: Category, isActive?: () => boolean) => void;
 const RulePromptContext = createContext<AskRule | null>(null);
+/** true, solange eine Nachfrage wartet oder angezeigt wird. */
+const RulePromptBusyContext = createContext(false);
 
 const FIELD_LABEL: Record<'counterparty' | 'any', string> = { counterparty: 'Im Empfänger', any: 'Überall' };
 
@@ -32,14 +39,15 @@ export function RulePromptProvider({ children }: { children: React.ReactNode }) 
   const busy = useRef(false);
 
   // Anfrage merken und erst zeigen, wenn die Kategorie-Auswahl ganz geschlossen ist
-  const [pending, setPending] = useState<{ tx: Transaction; category: Category } | null>(null);
+  const [pending, setPending] = useState<{ tx: Transaction; category: Category; isActive?: () => boolean } | null>(null);
   const otherSheetOpen = useAnySheetOpen();
-  const ask = useCallback<AskRule>((tx, category) => setPending({ tx, category }), []);
+  const ask = useCallback<AskRule>((tx, category, isActive) => setPending({ tx, category, isActive }), []);
 
   useEffect(() => {
     if (!pending || otherSheetOpen) return;
-    const { tx, category } = pending;
+    const { tx, category, isActive } = pending;
     setPending(null);
+    if (isActive && !isActive()) return;
     // Mit eigenem Namen (z. B. „AldiTalk Flat" bei PayPal) ist der das bessere Stichwort
     setKeyword(tx.alias?.trim() || suggestKeyword(tx.counterparty));
     setField('counterparty');
@@ -95,7 +103,9 @@ export function RulePromptProvider({ children }: { children: React.ReactNode }) 
 
   return (
     <RulePromptContext.Provider value={ask}>
+      <RulePromptBusyContext.Provider value={!!pending || !!state}>
       {children}
+      </RulePromptBusyContext.Provider>
       <BottomSheet visible={!!state} onClose={close} title="Regel anlegen?">
         {state ? (
           <View style={{ gap: space.lg }}>
@@ -169,6 +179,11 @@ export function RulePromptProvider({ children }: { children: React.ReactNode }) 
       </BottomSheet>
     </RulePromptContext.Provider>
   );
+}
+
+/** true, solange eine Regel-Nachfrage wartet oder offen ist (dann z. B. nicht wegwischen lassen). */
+export function useRulePromptBusy(): boolean {
+  return useContext(RulePromptBusyContext);
 }
 
 export function useAskRule(): AskRule {
